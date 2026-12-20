@@ -37,5 +37,10 @@
 		"minecraft": "26.1.x",
 		"java": ">=25",
 		"fabric-api": "*"
+	},
+	"custom": {
+		"modmenu": {
+			"badges": ["library"]
+		}
 	}
 }
