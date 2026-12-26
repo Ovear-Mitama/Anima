@@ -12,7 +12,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
-import org.lwjgl.glfw.GLFW;
+
 
 import com.mojang.blaze3d.vertex.PoseStack;
 
@@ -2013,7 +2013,7 @@ public class CompositeEditScreen extends Screen {
 			return true;
 		}
 		// 窗口拖动手柄（屏幕空间）：拖动窗口的标题栏会移动该窗口
-		if (button == 0) {
+		if (button == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) {
 			for (int region = 1; region <= 2; region++) {
 				if (hitWindowHandle(mouseX, mouseY, region)) {
 					dragWin = region;
@@ -2059,7 +2059,7 @@ public class CompositeEditScreen extends Screen {
 		}
 
 		// 左侧面板：点击分组标题切换分类，点击效果开始拖动
-		if (button == 0 && x >= 6 && x <= listW() && y >= paletteY0() && y <= paletteY0() + paletteH()) {
+		if (button == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT && x >= 6 && x <= listW() && y >= paletteY0() && y <= paletteY0() + paletteH()) {
 			int row = (y - paletteY0() - 4) / 20 + listScroll;
 			List<Object> rows = rows();
 			if (row >= 0 && row < rows.size()) {
@@ -2107,7 +2107,7 @@ public class CompositeEditScreen extends Screen {
 			}
 			closeParticlePicker(); // 点击其他任何位置都会关闭列表（及其搜索栏）
 		}
-		if (button == 0 && inPropPanel && selectedClip != null && !hasGroupChild()
+		if (button == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT && inPropPanel && selectedClip != null && !hasGroupChild()
 				&& y >= particleY() && y <= particleY() + 18) {
 			if (isParticleGroup()) {
 				toggleGroupExpanded(selectedClip); // 摘要行折叠时间线上的子行
@@ -2143,7 +2143,7 @@ public class CompositeEditScreen extends Screen {
 				// 文本对象轨道：共享关键帧（一个关键帧包含所有属性）
 				for (int i = 0; i < textKeys.size(); i++) {
 					if (Math.abs(x - tlXFor(textKeys.get(i).timeMs)) <= 5) {
-						if (button == 1) {
+						if (button == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT) {
 							textKeys.remove(i);
 							dragKeyIdx = -1;
 						} else {
@@ -2173,7 +2173,7 @@ public class CompositeEditScreen extends Screen {
 			// 展开的分组子项在轨道行下方拥有自己的行
 			GroupChildHit childHit = hitGroupChild(lane, x, y);
 			if (childHit != null) {
-				if (button == 1) { // 右键子行 → 删除该粒子
+				if (button == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT) { // 右键子行 → 删除该粒子
 					openCtxMenu(childHit.group(), childHit.index(), x, y);
 					init();
 					return true;
@@ -2195,7 +2195,7 @@ public class CompositeEditScreen extends Screen {
 			}
 			CompositeClip hit = (lane >= 0 && lane < lanes.size() && y < laneTopOf(lane) + LANE_H)
 				? hitClip(lanes.get(lane), x) : null;
-			if (button == 1) { // 右键：光标下动画条的上下文菜单（复制/创建组/删除）
+			if (button == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT) { // 右键：光标下动画条的上下文菜单（复制/创建组/删除）
 				selectedClip = hit;
 				selectedChild = -1;
 				openCtxMenu(hit, -1, x, y);
@@ -2206,7 +2206,7 @@ public class CompositeEditScreen extends Screen {
 				selectedClip = hit;
 				selectedChild = -1;
 				ctxClip = null;
-				if (button == 0 && inGroupToggle(hit, x, y)) {
+				if (button == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT && inGroupToggle(hit, x, y)) {
 					toggleGroupExpanded(hit); // 分组色块上的 -/+ 折叠子行
 					return true;
 				}
@@ -2263,8 +2263,8 @@ public class CompositeEditScreen extends Screen {
 		}
 		// 世界内：按住左键拖动（在所有 UI 之外）旋转视角，按住右键拖动平移视角。
 		// 控件和编辑器面板已在上面接收了点击（见本方法开头）。
-		if (worldPreviewActive && (button == 0 || button == 1) && !insideAnyWindow(rawX, rawY)) {
-			if (button == 0) {
+		if (worldPreviewActive && (button == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT || button == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT) && !insideAnyWindow(rawX, rawY)) {
+			if (button == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) {
 				int axis = gizmoVisible() ? hitGizmoAxis(rawX, rawY) : -1;
 				if (axis >= 0) {
 					// 开始拖动该轴（Unity 式平移）
@@ -2498,7 +2498,7 @@ public class CompositeEditScreen extends Screen {
 		}
 		double[] mx = new double[1];
 		double[] my = new double[1];
-		GLFW.glfwGetCursorPos(win, mx, my);
+		mx[0] = mc.mouseHandler.xpos(); my[0] = mc.mouseHandler.ypos();
 		// GLFW 以屏幕坐标报告光标，因此除数必须是窗口的屏幕尺寸
 		// —— 正是原版 MouseHandler 所用的。除以帧缓冲尺寸
 		// （getWidth）会在 Windows/GPU 缩放不为 100% 时悄悄重新缩放位置，
@@ -2821,8 +2821,8 @@ public class CompositeEditScreen extends Screen {
 	/** 26.1：{@code Screen.hasControlDown()} 已移除，改为直接查询按键状态。 */
 	private static boolean ctrlDown() {
 		com.mojang.blaze3d.platform.Window win = Minecraft.getInstance().getWindow();
-		return com.mojang.blaze3d.platform.InputConstants.isKeyDown(win, GLFW.GLFW_KEY_LEFT_CONTROL)
-			|| com.mojang.blaze3d.platform.InputConstants.isKeyDown(win, GLFW.GLFW_KEY_RIGHT_CONTROL);
+		return com.mojang.blaze3d.platform.InputConstants.isKeyDown(com.mojang.blaze3d.platform.InputConstants.KEY_LCONTROL)
+			|| com.mojang.blaze3d.platform.InputConstants.isKeyDown(com.mojang.blaze3d.platform.InputConstants.KEY_RCONTROL);
 	}
 
 	/** 释放我们转发的所有移动按键（界面关闭时使用）。 */
@@ -2874,9 +2874,9 @@ public class CompositeEditScreen extends Screen {
 		if (win == 0L) {
 			return;
 		}
-		boolean left = GLFW.glfwGetMouseButton(win, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
-		boolean right = GLFW.glfwGetMouseButton(win, GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_PRESS;
-		boolean middle = GLFW.glfwGetMouseButton(win, GLFW.GLFW_MOUSE_BUTTON_MIDDLE) == GLFW.GLFW_PRESS;
+		boolean left = mc.mouseHandler.isLeftPressed();
+		boolean right = mc.mouseHandler.isRightPressed();
+		boolean middle = mc.mouseHandler.isMiddlePressed();
 		if (lookDrag && !left) {
 			lookDrag = false;
 		}
@@ -2924,7 +2924,7 @@ public class CompositeEditScreen extends Screen {
 		// 释放任何不再被物理按下的移动键
 		for (java.util.Iterator<java.util.Map.Entry<net.minecraft.client.KeyMapping, Integer>> it = heldMoveKeys.entrySet().iterator(); it.hasNext();) {
 			java.util.Map.Entry<net.minecraft.client.KeyMapping, Integer> e = it.next();
-			if (GLFW.glfwGetKey(win, e.getValue()) != GLFW.GLFW_PRESS) {
+			if (!com.mojang.blaze3d.platform.InputConstants.isKeyDown(e.getValue())) {
 				e.getKey().setDown(false);
 				it.remove();
 			}

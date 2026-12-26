@@ -2,7 +2,7 @@ plugins {
     id 'java-library'
     id 'maven-publish'
     // 26.2：NeoForge 构建迁移到 ModDevGradle（与 Damage-Engine 26.2 分支一致）
-    id 'net.neoforged.moddev' version '2.0.146'
+    id 'net.neoforged.moddev' version '2.0.151'
 }
 
 version = mod_version

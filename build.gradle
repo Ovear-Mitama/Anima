@@ -52,7 +52,6 @@ dependencies {
 
 	// Mod Menu — compile only + dev runtime (optional gameplay dependency, NOT shipped).
 	compileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
-	runtimeOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
 }
 
 processResources {

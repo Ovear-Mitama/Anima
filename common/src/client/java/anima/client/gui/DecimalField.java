@@ -89,7 +89,7 @@ public class DecimalField extends EditBox {
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean bl) {
 		boolean r = super.mouseClicked(event, bl);
-		if (event.button() == 0 && isMouseOver(event.x(), event.y())) {
+		if (event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT && isMouseOver(event.x(), event.y())) {
 			draggingVal = true;
 			dragStartVal = current();
 			dragStartX = event.x();
@@ -99,7 +99,7 @@ public class DecimalField extends EditBox {
 
 	@Override
 	public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
-		if (draggingVal && event.button() == 0) {
+		if (draggingVal && event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) {
 			// 每 2 像素 0.01 —— 对世界坐标和缩放来说足够精细
 			double delta = Math.round((event.x() - dragStartX) / 2.0) * step;
 			apply(dragStartVal + delta);

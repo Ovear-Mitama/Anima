@@ -15,6 +15,7 @@ import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.PackLocationInfo;
+import net.minecraft.server.packs.PackMetadataResources;
 import net.minecraft.server.packs.PackResources;
 import net.minecraft.server.packs.PackSelectionConfig;
 import net.minecraft.server.packs.PackType;
@@ -122,13 +123,13 @@ public class NeoForgePlatformHooks extends PlatformHooks {
 				Optional.empty()),
 			new Pack.ResourcesSupplier() {
 				@Override
-				public PackResources openPrimary(PackLocationInfo location) {
+				public PackMetadataResources openMetadata(PackLocationInfo location) {
 					return manager.getVirtualPack();
 				}
 
 				@Override
-				public PackResources openFull(PackLocationInfo location, Pack.Metadata metadata) {
-					return manager.getVirtualPack();
+				public java.util.stream.Stream<PackResources> openResources(PackLocationInfo location, Pack.Metadata metadata) {
+					return java.util.stream.Stream.of(manager.getVirtualPack());
 				}
 			},
 			PackType.CLIENT_RESOURCES,

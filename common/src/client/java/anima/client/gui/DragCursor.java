@@ -1,6 +1,11 @@
 package anima.client.gui;
 
-import org.lwjgl.glfw.GLFW;
+import java.nio.FloatBuffer;
+
+import org.lwjgl.BufferUtils;
+import org.lwjgl.sdl.SDLMouse;
+import org.lwjgl.sdl.SDL_Rect;
+import org.lwjgl.sdl.SDLVideo;
 
 import net.minecraft.client.Minecraft;
 
@@ -10,6 +15,9 @@ import net.minecraft.client.Minecraft;
  * <p>
  * 边界取的是<b>系统屏幕</b>的显示器工作区（已排除任务栏），不是 Minecraft 窗口 —— 所以即使游戏
  * 是窗口模式运行，也能一直拖到整个屏幕的最左 / 最右。
+ * <p>
+ * 26.3：原版从 GLFW 迁移到 SDL3，这里改用 LWJGL 的 SDL 绑定
+ * （SDL_GetGlobalMouseState / SDL_GetDisplayUsableBounds / SDL_WarpMouseInWindow）。
  */
 final class DragCursor {
 	private DragCursor() {
@@ -29,43 +37,41 @@ final class DragCursor {
 		if (win == 0L) {
 			return 0;
 		}
-		long monitor = GLFW.glfwGetPrimaryMonitor();
-		if (monitor == 0L) {
+		int display = SDLVideo.SDL_GetPrimaryDisplay();
+		if (display == 0) {
 			return 0;
 		}
-		int[] mx = new int[1];
-		int[] my = new int[1];
-		int[] mw = new int[1];
-		int[] mh = new int[1];
-		GLFW.glfwGetMonitorWorkarea(monitor, mx, my, mw, mh);
-		if (mw[0] <= 4) {
-			return 0;
+		SDL_Rect work = SDL_Rect.calloc();
+		FloatBuffer cx = BufferUtils.createFloatBuffer(1);
+		FloatBuffer cy = BufferUtils.createFloatBuffer(1);
+		try {
+			if (!SDLVideo.SDL_GetDisplayUsableBounds(display, work) || work.w() <= 4) {
+				return 0;
+			}
+			// SDL_GetGlobalMouseState 直接给屏幕坐标，不必再换算窗口位置
+			SDLMouse.SDL_GetGlobalMouseState(cx, cy);
+			double screenX = cx.get(0);
+			double screenY = cy.get(0);
+			double left = work.x() + 1;
+			double right = work.x() + work.w() - 2;
+			double nx;
+			if (screenX <= left) {
+				nx = right;
+			} else if (screenX >= right) {
+				nx = left;
+			} else {
+				return 0;
+			}
+			// SDL_WarpMouseInWindow 要的是窗口内坐标：减去窗口在屏幕上的位置
+			double winX = mc.getWindow().getX();
+			double winY = mc.getWindow().getY();
+			SDLMouse.SDL_WarpMouseInWindow(win, (float) (nx - winX), (float) (screenY - winY));
+			// 屏幕坐标 → GUI 坐标的换算，与原版 MouseHandler 一致
+			double factor = mc.getWindow().getGuiScaledWidth()
+				/ (double) Math.max(1, mc.getWindow().getScreenWidth());
+			return (nx - screenX) * factor;
+		} finally {
+			work.free();
 		}
-		double[] cx = new double[1];
-		double[] cy = new double[1];
-		GLFW.glfwGetCursorPos(win, cx, cy);
-		// 光标位置是「相对窗口内容区」的，而显示器工作区是「屏幕坐标」：必须
-		// 加上窗口在屏幕上的位置才能比较。否则窗口不在屏幕最左时，窗口内坐标
-		// （很小的值）会立刻被判成贴住屏幕左缘而环绕到右侧，而右侧又永远够不到。
-		int[] wx = new int[1];
-		int[] wy = new int[1];
-		GLFW.glfwGetWindowPos(win, wx, wy);
-		double screenX = wx[0] + cx[0];
-		double left = mx[0] + 1;
-		double right = mx[0] + mw[0] - 2;
-		double nx;
-		if (screenX <= left) {
-			nx = right;
-		} else if (screenX >= right) {
-			nx = left;
-		} else {
-			return 0;
-		}
-		// setCursorPos 要的同样是窗口内坐标，所以把目标屏幕 X 换算回去
-		GLFW.glfwSetCursorPos(win, nx - wx[0], cy[0]);
-		// 屏幕坐标 → GUI 坐标的换算，与原版 MouseHandler 一致
-		double factor = mc.getWindow().getGuiScaledWidth()
-			/ (double) Math.max(1, mc.getWindow().getScreenWidth());
-		return (nx - screenX) * factor;
 	}
 }

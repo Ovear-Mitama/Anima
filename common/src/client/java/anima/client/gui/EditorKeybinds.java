@@ -1,6 +1,6 @@
 package anima.client.gui;
 
-import org.lwjgl.glfw.GLFW;
+
 
 import com.mojang.blaze3d.platform.InputConstants;
 
@@ -22,12 +22,12 @@ public final class EditorKeybinds {
 
 	/** 打开 / 关闭动画编辑器（时间线界面）。默认未指定。 */
 	public static final KeyMapping OPEN_EDITOR = new KeyMapping(
-		"key.anima.editor", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN,
+		"key.anima.editor", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(),
 		CATEGORY);
 
 	/** 编辑器内播放 / 暂停。默认未指定（编辑器里空格也能播放 / 暂停）。 */
 	public static final KeyMapping PLAY_PAUSE = new KeyMapping(
-		"key.anima.play_pause", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN,
+		"key.anima.play_pause", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(),
 		CATEGORY);
 
 	private EditorKeybinds() {
