@@ -14,6 +14,14 @@ tasks.named('jar') {
     archiveFileName = "${mod_id}-${mod_version}-Forge-${minecraft_version}.jar"
 }
 
+// ForgeGradle 6 的 reobfJar（RenameJarInPlace）会把 build/libs 的 jar 原地
+// 重映射为 SRG 正式 jar。Forge 运行时使用 SRG 名，若只跑 jar 任务而不 reobf，
+// 产物仍是 mojmap 开发版，加载即 NoSuchMethodError。故让 jar 完成后立即 reobf，
+// 保证 build/libs 即 SRG 正式产物（发布与 jarjar 内嵌均取自 build/libs）。
+tasks.named('jar') {
+    finalizedBy 'reobfJar'
+}
+
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 
 sourceSets {

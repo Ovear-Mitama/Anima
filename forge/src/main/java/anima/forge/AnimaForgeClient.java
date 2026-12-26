@@ -23,6 +23,7 @@ public class AnimaForgeClient {
 
 		AnimatedTextureManager manager = AnimatedTextureManager.get();
 		PlatformHooks.get().addClientTickListener(() -> manager.tickClient(AnimatedTextureManager.clientTickDeltaMs()));
+		PlatformHooks.get().addClientTickListener(EditorKeybinds::handle);
 		PlatformHooks.get().registerClientReloadListener(anima.Anima.id("animation_definitions"),
 			new AnimationJsonLoader(manager));
 
