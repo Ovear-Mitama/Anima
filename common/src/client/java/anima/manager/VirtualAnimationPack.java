@@ -12,12 +12,10 @@ import java.util.Set;
 import net.minecraft.SharedConstants;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.packs.PackLocationInfo;
 import net.minecraft.server.packs.PackResources;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.metadata.MetadataSectionSerializer;
 import net.minecraft.server.packs.metadata.pack.PackMetadataSection;
-import net.minecraft.server.packs.repository.PackSource;
 import net.minecraft.server.packs.resources.IoSupplier;
 
 /**
@@ -27,12 +25,6 @@ import net.minecraft.server.packs.resources.IoSupplier;
  * pipeline (and therefore Sodium/Iris as well).
  */
 public final class VirtualAnimationPack implements PackResources {
-	private static final PackLocationInfo LOCATION = new PackLocationInfo(
-		"anima:virtual",
-		Component.translatable("anima.pack.title"),
-		PackSource.BUILT_IN,
-		Optional.empty());
-
 	private final AnimatedTextureManager manager;
 
 	public VirtualAnimationPack(AnimatedTextureManager manager) {
@@ -93,15 +85,14 @@ public final class VirtualAnimationPack implements PackResources {
 		if (serializer == PackMetadataSection.TYPE) {
 			return (T) new PackMetadataSection(
 				Component.translatable("anima.pack.title"),
-				SharedConstants.RESOURCE_PACK_FORMAT,
-				Optional.empty());
+				SharedConstants.RESOURCE_PACK_FORMAT);
 		}
 		return null;
 	}
 
 	@Override
-	public PackLocationInfo location() {
-		return LOCATION;
+	public String packId() {
+		return "anima:virtual";
 	}
 
 	@Override
@@ -110,7 +101,7 @@ public final class VirtualAnimationPack implements PackResources {
 
 	/** {@code <ns>:<path>} → {@code <ns>:textures/<path>.png.mcmeta}. */
 	public static ResourceLocation animationMetaLocation(ResourceLocation sprite) {
-		return ResourceLocation.fromNamespaceAndPath(sprite.getNamespace(),
+		return new ResourceLocation(sprite.getNamespace(),
 			"textures/" + sprite.getPath() + ".png.mcmeta");
 	}
 
@@ -121,6 +112,6 @@ public final class VirtualAnimationPack implements PackResources {
 			return null;
 		}
 		String spritePath = path.substring("textures/".length(), path.length() - ".png.mcmeta".length());
-		return ResourceLocation.fromNamespaceAndPath(meta.getNamespace(), spritePath);
+		return new ResourceLocation(meta.getNamespace(), spritePath);
 	}
 }

@@ -21,7 +21,7 @@ import anima.engine.RenderModifier;
  * <pre>{@code
  * // 例：一张 10 格的数字图集，用本库的动画（DE 式跳字）
  * SpriteText.Atlas digits = SpriteText.Atlas.of(
- *     ResourceLocation.parse("mymod:textures/gui/digits.png"), 8, 12, "0123456789");
+ *     new ResourceLocation("mymod:textures/gui/digits.png"), 8, 12, "0123456789");
  * SpriteText.draw(g, digits, String.valueOf(damage), x, y, 0xFFFFFFFF, spec, localMs, 1000f);
  * }</pre>
  */
@@ -53,7 +53,7 @@ public final class SpriteText {
 			int cellH = json.has("cell_height") ? json.get("cell_height").getAsInt() : 8;
 			int columns = json.has("columns") ? json.get("columns").getAsInt() : Math.max(1, cs.length());
 			float scale = json.has("scale") ? json.get("scale").getAsFloat() : 1f;
-			return new Atlas(ResourceLocation.parse(json.get("texture").getAsString()),
+			return new Atlas(new ResourceLocation(json.get("texture").getAsString()),
 				Math.max(1, cellW), Math.max(1, cellH), Math.max(1, columns), cs, scale);
 		}
 

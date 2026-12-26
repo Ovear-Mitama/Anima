@@ -45,9 +45,16 @@ public final class AnimatedTextureManager {
 		AnimationEngine.get().tickClient(deltaMs);
 	}
 
-	/** Elapsed game time in ms since the previous tick, from the client's delta tracker. */
+	private static long lastTickNanos;
+
 	public static float clientTickDeltaMs() {
-		return Minecraft.getInstance().getTimer().getGameTimeDeltaTicks() * 50f;
+		long now = System.nanoTime();
+		long last = lastTickNanos;
+		lastTickNanos = now;
+		if (last == 0) {
+			return 50f;
+		}
+		return Math.min(200f, (now - last) / 1_000_000f);
 	}
 
 	// ------------------------------------------------------------------ definitions

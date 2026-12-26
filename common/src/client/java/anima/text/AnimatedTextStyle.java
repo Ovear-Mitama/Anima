@@ -28,7 +28,7 @@ public final class AnimatedTextStyle {
 	}
 
 	public static ResourceLocation markerFor(String tag) {
-		return ResourceLocation.fromNamespaceAndPath(Anima.MOD_ID, PREFIX + tag);
+		return new ResourceLocation(Anima.MOD_ID, PREFIX + tag);
 	}
 
 	/** Returns the tag name if the location is one of our markers, else {@code null}. */

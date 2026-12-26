@@ -84,7 +84,7 @@ public final class ConfigWorldLauncher {
 		nightApplied = false; // (re)request night for this session
 		installNightTicker();
 		if (mc.getLevelSource().levelExists(LEVEL_ID)) {
-			mc.createWorldOpenFlows().openWorld(LEVEL_ID, () -> { });
+			mc.createWorldOpenFlows().loadLevel(parent, LEVEL_ID);
 			return;
 		}
 		// no structures at all (no villages/mineshafts) — the user only wants a clean floor
@@ -100,14 +100,14 @@ public final class ConfigWorldLauncher {
 		rules.getRule(GameRules.RULE_SPECTATORSGENERATECHUNKS).set(true, null);
 		LevelSettings settings = new LevelSettings(LEVEL_ID, GameType.SPECTATOR, false,
 			Difficulty.PEACEFUL, true, rules, WorldDataConfiguration.DEFAULT);
-		mc.createWorldOpenFlows().createFreshLevel(LEVEL_ID, settings, options, ConfigWorldLauncher::dimensions, parent);
+		mc.createWorldOpenFlows().createFreshLevel(LEVEL_ID, settings, options, ConfigWorldLauncher::dimensions);
 	}
 
 	/** Overworld = superflat with a single white-concrete floor layer and a structure-free biome. */
 	private static WorldDimensions dimensions(RegistryAccess registryAccess) {
-		HolderGetter<Biome> biomes = registryAccess.lookupOrThrow(Registries.BIOME);
-		HolderGetter<StructureSet> structures = registryAccess.lookupOrThrow(Registries.STRUCTURE_SET);
-		HolderGetter<PlacedFeature> features = registryAccess.lookupOrThrow(Registries.PLACED_FEATURE);
+		HolderGetter<Biome> biomes = registryAccess.registryOrThrow(Registries.BIOME).asLookup();
+		HolderGetter<StructureSet> structures = registryAccess.registryOrThrow(Registries.STRUCTURE_SET).asLookup();
+		HolderGetter<PlacedFeature> features = registryAccess.registryOrThrow(Registries.PLACED_FEATURE).asLookup();
 		FlatLevelGeneratorSettings flat = FlatLevelGeneratorSettings.getDefault(biomes, structures, features)
 			.withBiomeAndLayers(List.of(new FlatLayerInfo(63, Blocks.DIRT), new FlatLayerInfo(1, Blocks.GRASS_BLOCK)),
 				Optional.<net.minecraft.core.HolderSet<StructureSet>>empty(),

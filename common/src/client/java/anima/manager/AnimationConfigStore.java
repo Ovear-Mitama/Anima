@@ -231,6 +231,6 @@ public final class AnimationConfigStore {
 		}
 		String ns = base.substring(0, sep);
 		String path = base.substring(sep + 2).replace('_', '/');
-		return ResourceLocation.fromNamespaceAndPath(ns, path);
+		return new ResourceLocation(ns, path);
 	}
 }

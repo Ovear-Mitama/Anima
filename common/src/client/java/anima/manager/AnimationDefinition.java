@@ -90,7 +90,7 @@ public final class AnimationDefinition {
 		List<ResourceLocation> frameTextures = new ArrayList<>();
 		if (json.has("frame_textures") && json.get("frame_textures").isJsonArray()) {
 			for (JsonElement el : json.getAsJsonArray("frame_textures")) {
-				frameTextures.add(ResourceLocation.parse(el.getAsString()));
+				frameTextures.add(new ResourceLocation(el.getAsString()));
 			}
 		}
 
@@ -273,9 +273,9 @@ public final class AnimationDefinition {
 			return null;
 		}
 		if (s.contains(":")) {
-			return ResourceLocation.parse(s);
+			return new ResourceLocation(s);
 		}
-		return ResourceLocation.fromNamespaceAndPath(defNamespace, s);
+		return new ResourceLocation(defNamespace, s);
 	}
 
 	public static final class Builder {

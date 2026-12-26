@@ -2667,7 +2667,7 @@ public class CompositeEditScreen extends Screen {
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+	public boolean mouseScrolled(double mouseX, double mouseY, double verticalAmount) {
 		mouseX -= ox;
 		mouseY -= oy;
 		double rawX = mouseX;
@@ -2722,7 +2722,7 @@ public class CompositeEditScreen extends Screen {
 			listScroll = Math.max(0, Math.min(max, listScroll - (int) Math.signum(verticalAmount)));
 			return true;
 		}
-		return super.mouseScrolled(rawX, rawY, horizontalAmount, verticalAmount);
+		return super.mouseScrolled(rawX, rawY, verticalAmount);
 	}
 
 	@Override
@@ -2919,7 +2919,7 @@ public class CompositeEditScreen extends Screen {
 	}
 
 	@Override
-	public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+	public void renderBackground(GuiGraphics g) {
 		// 留空：不绘制原版的模糊层
 	}
 
