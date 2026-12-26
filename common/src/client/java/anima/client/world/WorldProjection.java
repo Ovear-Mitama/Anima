@@ -66,10 +66,11 @@ public final class WorldProjection {
 			projection = new Matrix4f().perspective((float) Math.toRadians(mc.options.fov().get()), aspect, 0.05f, 1000f);
 		}
 		Vec3 cam = camera.getPosition();
+		org.joml.Quaternionf viewRot = new org.joml.Quaternionf().rotateY((float) Math.PI)
+			.mul(new org.joml.Quaternionf(camera.rotation()).conjugate());
 		Matrix4f view = new Matrix4f()
-			.translate((float) cam.x, (float) cam.y, (float) cam.z)
-			.rotate(camera.rotation())
-			.invert();
+			.rotation(viewRot)
+			.translate((float) -cam.x, (float) -cam.y, (float) -cam.z);
 		Matrix4f viewProj = new Matrix4f(projection).mul(view);
 
 		Vector4f p = new Vector4f((float) worldX, (float) worldY, (float) worldZ, 1f).mul(viewProj);

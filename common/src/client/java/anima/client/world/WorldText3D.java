@@ -11,6 +11,8 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.phys.Vec3;
 
 import org.joml.Matrix4f;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -52,6 +54,15 @@ public final class WorldText3D {
 	}
 
 	/** 一段文本的逐字度量：拆分好的逐字序列、每个字的宽度与总宽。 */
+	private static Matrix4f viewMatrix(Camera camera, double x, double y, double z) {
+		Vec3 cam = camera.getPosition();
+		Vector3f pos = new Vector3f((float) (x - cam.x), (float) (y - cam.y), (float) (z - cam.z));
+		Quaternionf viewRot = new Quaternionf().rotateY((float) Math.PI)
+			.mul(new Quaternionf(camera.rotation()).conjugate());
+		pos.rotate(viewRot);
+		return new Matrix4f().translation(pos.x, pos.y, pos.z);
+	}
+
 	private record TextMetrics(FormattedCharSequence[] chars, float[] widths, float total) {
 	}
 
@@ -119,9 +130,7 @@ public final class WorldText3D {
 		// 整段缩放（scaleMul）作用在基础矩阵上：字与字的推进间距跟着一起缩放，和原版名字牌的
 		// poseStack.scale 一致。若改成"按每个字各自中心"缩放，字会变小但间距不变（看起来像 "8 . 0"）。
 		float s = Math.max(0.01f, scaleMul);
-		Matrix4f base = new Matrix4f()
-			.translate((float) (x - cam.x), (float) (y - cam.y), (float) (z - cam.z))
-			.rotate(camera.rotation())
+		Matrix4f base = viewMatrix(camera, x, y, z)
 			.scale(worldScale * s, -worldScale * s, worldScale * s);
 		int baseA = (color >>> 24) & 0xFF;
 		int rgb = color & 0x00FFFFFF;
@@ -217,9 +226,7 @@ public final class WorldText3D {
 		Vec3 cam = camera.getPosition();
 		// 相机空间：世界坐标 - 相机位置，然后对齐相机朝向（与名字牌相同的姿态）
 		float s = Math.max(0.01f, scaleMul);
-		Matrix4f base = new Matrix4f()
-			.translate((float) (x - cam.x), (float) (y - cam.y), (float) (z - cam.z))
-			.rotate(camera.rotation())
+		Matrix4f base = viewMatrix(camera, x, y, z)
 			.scale(worldScale * s, -worldScale * s, worldScale * s);
 		// 逐字宽度（含样式带来的加粗宽度）先量好，才能把整段居中。
 		// 度量按「文本 + 样式」缓存，避免每帧为同一段文字重复拆分与测量。
