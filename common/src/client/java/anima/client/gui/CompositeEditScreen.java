@@ -24,7 +24,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -3739,7 +3739,7 @@ public class CompositeEditScreen extends Screen {
 	private static boolean worldText3DEnabled = true; // false = 回退到 HUD 投影
 
 	/** 用真正的 3D 文本绘制预览文本（世界空间、透视、深度遮挡）。 */
-	private void renderWorldText3D(MultiBufferSource buffers, Camera camera) {
+	private void renderWorldText3D(SubmitNodeCollector buffers, Camera camera) {
 		Minecraft mc = Minecraft.getInstance();
 		if (!worldText3DEnabled || !worldPreviewActive || mc.level == null) {
 			return;
@@ -3780,7 +3780,7 @@ public class CompositeEditScreen extends Screen {
 	private static final float DIST_SCALE_OFF_BOOST = 1.4f;
 
 	/** 世界渲染阶段入口：绘制当前活动浮窗编辑器的 3D 预览文本。 */
-	private static void renderWorldTextStatic(PoseStack pose, MultiBufferSource buffers,
+	private static void renderWorldTextStatic(PoseStack pose, SubmitNodeCollector buffers,
 			Camera camera, float partialTick) {
 		CompositeEditScreen screen = activeOverlay;
 		if (screen != null) {
@@ -4767,6 +4767,6 @@ public class CompositeEditScreen extends Screen {
 
 	@Override
 	public void onClose() {
-		minecraft.setScreen(parent);
+		minecraft.gui.setScreen(parent);
 	}
 }

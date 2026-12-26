@@ -9,7 +9,7 @@ import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.event.SubmitCustomGeometryEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.AddPackFindersEvent;
 
@@ -43,14 +43,15 @@ public class AnimaNeoForge {
 			});
 			PlatformHooks.get().addClientTickListener(EditorKeybinds::handle);
 			// world-space drawing (e.g. the preview object placed inside the config world);
-			// RenderLevelStageEvent 只实现 Event(不是 IModBusEvent),按 NeoForge 文档它挂在
-			// 主事件总线 NeoForge.EVENT_BUS 上,注册到 mod bus 会在构造时直接抛异常
+			// 26.2：世界空间自定义绘制改挂 SubmitCustomGeometryEvent（提供 SubmitNodeCollector）。
+			// 它只实现 Event(不是 IModBusEvent),按 NeoForge 文档挂在主事件总线
+			// NeoForge.EVENT_BUS 上,注册到 mod bus 会在构造时直接抛异常
 			NeoForge.EVENT_BUS.addListener(
-				(RenderLevelStageEvent.AfterTranslucentFeatures event) -> hooks.onRenderLevelStage(event));
+				(SubmitCustomGeometryEvent event) -> hooks.onSubmitCustomGeometry(event));
 			// keep the world projection matrix up to date for WorldProjection (world→screen helpers)
 			PlatformHooks.get().addWorldRenderListener((pose, buffers, camera, partialTick) ->
 				WorldProjection.captureProjection(WorldProjection.projectionFrom(
-					Minecraft.getInstance().gameRenderer.getMainCamera())));
+					Minecraft.getInstance().gameRenderer.mainCamera())));
 		}
 	}
 }

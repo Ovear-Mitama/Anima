@@ -11,7 +11,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
@@ -93,13 +93,13 @@ public final class AnimaApi {
 	 * @param worldScale 1 GUI 像素 = 多少个方块（参考 {@link WorldText3D#DEFAULT_SCALE}）
 	 * @param m          位移 / 缩放 / 透明度（可为 null）
 	 */
-	public static boolean drawWorldText3D(MultiBufferSource buffers, Camera camera, String text,
+	public static boolean drawWorldText3D(SubmitNodeCollector buffers, Camera camera, String text,
 			double x, double y, double z, int color, float worldScale, RenderModifier m) {
 		return WorldText3D.draw(buffers, camera, text, x, y, z, color, worldScale, m);
 	}
 
 	/** 真 3D 文字 + 逐字动画（打字/下落/飘入等），每个字的位移/缩放/旋转/透明度单独给。 */
-	public static boolean drawWorldText3D(MultiBufferSource buffers, Camera camera, String text,
+	public static boolean drawWorldText3D(SubmitNodeCollector buffers, Camera camera, String text,
 			double x, double y, double z, int color, float worldScale, WorldText3D.Glyph[] glyphs) {
 		return WorldText3D.draw(buffers, camera, text, x, y, z, color, worldScale, 0f, 0f, 1f, glyphs, 1f);
 	}
@@ -116,7 +116,7 @@ public final class AnimaApi {
 	 * @param alphaMul   调用方额外透明度（0-1）
 	 * @return 是否真的画了东西（空文本 / 完全透明时为 false）
 	 */
-	public static boolean drawWorldText3D(MultiBufferSource buffers, Camera camera, Component text,
+	public static boolean drawWorldText3D(SubmitNodeCollector buffers, Camera camera, Component text,
 			double x, double y, double z, float offsetX, float offsetY, int color,
 			TextAnimationSpec spec, float localMs, float durationMs, float worldScale,
 			float scaleMul, float alphaMul) {
@@ -128,7 +128,7 @@ public final class AnimaApi {
 	 * 与上一个重载相同，但额外接受<b>逐字变换</b>（{@link #charGlyphs} 的返回值）：每个字可以有
 	 * 自己的位移 / 缩放 / 旋转 / 透明度（打字入场、打字出场、下落、飘入等）。
 	 */
-	public static boolean drawWorldText3D(MultiBufferSource buffers, Camera camera, Component text,
+	public static boolean drawWorldText3D(SubmitNodeCollector buffers, Camera camera, Component text,
 			double x, double y, double z, float offsetX, float offsetY, int color,
 			TextAnimationSpec spec, float localMs, float durationMs, float worldScale,
 			float scaleMul, float alphaMul, WorldText3D.Glyph[] glyphs) {
@@ -141,7 +141,7 @@ public final class AnimaApi {
 	 * 文字渲染类型（不做深度测试），<b>不会被方块 / 实体遮挡</b>——伤害跳字这类不想被生物模型
 	 * 挡住的东西用它。
 	 */
-	public static boolean drawWorldText3D(MultiBufferSource buffers, Camera camera, Component text,
+	public static boolean drawWorldText3D(SubmitNodeCollector buffers, Camera camera, Component text,
 			double x, double y, double z, float offsetX, float offsetY, int color,
 			TextAnimationSpec spec, float localMs, float durationMs, float worldScale,
 			float scaleMul, float alphaMul, WorldText3D.Glyph[] glyphs, boolean seeThrough) {
@@ -410,7 +410,7 @@ public final class AnimaApi {
 
 	/** 打开「动画效果编排 / 时间线」界面（{@code parent} 可为 null）。 */
 	public static void openTimelineEditor(Screen parent) {
-		Minecraft.getInstance().setScreen(CompositeEditScreen.configScreenFactory(parent));
+		Minecraft.getInstance().gui.setScreen(CompositeEditScreen.configScreenFactory(parent));
 	}
 
 	/**
@@ -420,7 +420,7 @@ public final class AnimaApi {
 	 */
 	public static void openWorldEditor(Screen parent) {
 		Minecraft mc = Minecraft.getInstance();
-		mc.setScreen(new CompositeEditScreen(parent, mc.level != null));
+		mc.gui.setScreen(new CompositeEditScreen(parent, mc.level != null));
 	}
 
 	/**
@@ -433,7 +433,7 @@ public final class AnimaApi {
 	public static void openClipEditor(Screen parent, JsonArray clips, JsonObject textProps, String previewText,
 			Consumer<ClipEditorResult> onSave) {
 		Minecraft mc = Minecraft.getInstance();
-		mc.setScreen(new CompositeEditScreen(parent, mc.level != null, clips, textProps, previewText, onSave));
+		mc.gui.setScreen(new CompositeEditScreen(parent, mc.level != null, clips, textProps, previewText, onSave));
 	}
 
 	/** 文本对象属性的字段顺序：位置 X/Y/Z、缩放、透明度。 */

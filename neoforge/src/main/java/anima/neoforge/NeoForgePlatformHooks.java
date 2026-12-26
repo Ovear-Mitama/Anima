@@ -11,7 +11,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Camera;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.PackLocationInfo;
@@ -23,7 +23,7 @@ import net.minecraft.server.packs.repository.PackSource;
 import net.minecraft.server.packs.resources.PreparableReloadListener;
 import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.event.SubmitCustomGeometryEvent;
 import net.neoforged.neoforge.client.extensions.IKeyMappingExtension;
 import net.neoforged.neoforge.client.settings.IKeyConflictContext;
 import net.neoforged.neoforge.client.settings.KeyConflictContext;
@@ -47,22 +47,25 @@ public class NeoForgePlatformHooks extends PlatformHooks {
 		worldHooks.add(hook);
 	}
 
-	/** Draws all registered world-space hooks after the translucent features of the level. */
-	public void onRenderLevelStage(RenderLevelStageEvent.AfterTranslucentFeatures event) {
+	/**
+	 * Draws all registered world-space hooks when the level collects custom submits.
+	 * 26.2：RenderLevelStageEvent 不再提供缓冲/相机；世界空间绘制改挂
+	 * SubmitCustomGeometryEvent，它直接提供 SubmitNodeCollector（原版按阶段统一渲染）。
+	 */
+	public void onSubmitCustomGeometry(SubmitCustomGeometryEvent event) {
 		if (worldHooks.isEmpty()) {
 			return;
 		}
-		// 26.1：事件自身不再提供相机，改从主相机取（与 Fabric 的 LevelRenderContext 保持一致）
-		Camera camera = Minecraft.getInstance().gameRenderer.getMainCamera();
+		// 事件自身不提供相机，从主相机取（与 Fabric 的 LevelRenderContext 保持一致）
+		Camera camera = Minecraft.getInstance().gameRenderer.mainCamera();
 		PoseStack pose = event.getPoseStack();
-		MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
+		SubmitNodeCollector collector = event.getSubmitNodeCollector();
 		// 传游戏帧插值（tick 间 0..1）：否则回调里 getPosition(pt) 拿的是每 tick 的未插值位置，
 		// 跟踪实体跳跃字会一卡一卡（20tps 步进）。
 		float partialTick = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true);
 		for (WorldRenderHook hook : worldHooks) {
-			hook.render(pose, buffers, camera, partialTick);
+			hook.render(pose, collector, camera, partialTick);
 		}
-		buffers.endBatch();
 	}
 
 	@Override

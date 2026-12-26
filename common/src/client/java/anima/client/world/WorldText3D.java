@@ -4,11 +4,13 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.util.LightCoordsUtil;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.phys.Vec3;
+
+import com.mojang.blaze3d.vertex.PoseStack;
 
 import org.joml.Matrix4f;
 
@@ -26,10 +28,14 @@ import anima.engine.RenderModifier;
  * <p>
  * 逐字动画（打字/下落/飘入…）通过传入 {@link Glyph} 数组实现：每个字有自己的位移 / 缩放 /
  * 绕字形中心旋转 / 透明度，和时间线编辑器里的表现一致。
+ * <p>
+ * 26.2：{@code MultiBufferSource} / {@code Font.drawInBatch} 被移除，改为向
+ * {@link SubmitNodeCollector#submitText} 提交文本节点（原版名字牌同款通道）。阴影顺序由
+ * 原版文本渲染器内部保证，不再需要旧版「阴影 / 正文分两批判刷」的写法。
  *
  * <pre>{@code
- * // 在世界渲染回调里（平台入口已把 buffers / camera 交给你）
- * WorldText3D.draw(buffers, camera, "1234", x, y, z, 0xFFFFFFFF, WorldText3D.DEFAULT_SCALE, modifier);
+ * // 在世界渲染回调里（平台入口已把 collector / camera 交给你）
+ * WorldText3D.draw(collector, camera, "1234", x, y, z, 0xFFFFFFFF, WorldText3D.DEFAULT_SCALE, modifier);
  * }</pre>
  */
 public final class WorldText3D {
@@ -88,7 +94,7 @@ public final class WorldText3D {
 	}
 
 	/** 整段文本 + {@link RenderModifier}（位移 / 缩放 / 透明度 / 颜色）的便捷重载。 */
-	public static boolean draw(MultiBufferSource buffers, Camera camera, String text,
+	public static boolean draw(SubmitNodeCollector collector, Camera camera, String text,
 			double x, double y, double z, int color, float worldScale, RenderModifier m) {
 		float offX = m == null ? 0f : m.tx;
 		float offY = m == null ? 0f : m.ty;
@@ -96,7 +102,7 @@ public final class WorldText3D {
 		float alphaMul = m == null ? 1f : m.a;
 		int rgb = m == null ? color : ((color >>> 24) << 24) | ((Math.round(clamp(m.r) * ((color >> 16) & 0xFF)) << 16)
 			| (Math.round(clamp(m.g) * ((color >> 8) & 0xFF)) << 8) | Math.round(clamp(m.b) * (color & 0xFF)));
-		return draw(buffers, camera, text, x, y, z, rgb, worldScale, offX, offY, scaleMul, null, alphaMul);
+		return draw(collector, camera, text, x, y, z, rgb, worldScale, offX, offY, scaleMul, null, alphaMul);
 	}
 
 	/**
@@ -107,10 +113,10 @@ public final class WorldText3D {
 	 * @param alphaMul 整体透明度系数（与字形自身的 alpha 相乘）
 	 * @return 是否真的画了东西
 	 */
-	public static boolean draw(MultiBufferSource buffers, Camera camera, String text,
+	public static boolean draw(SubmitNodeCollector collector, Camera camera, String text,
 			double x, double y, double z, int color, float worldScale,
 			float offX, float offY, float scaleMul, Glyph[] glyphs, float alphaMul) {
-		if (buffers == null || camera == null || text == null || text.isEmpty() || worldScale <= 0f) {
+		if (collector == null || camera == null || text == null || text.isEmpty() || worldScale <= 0f) {
 			return false;
 		}
 		Font font = Minecraft.getInstance().font;
@@ -155,25 +161,15 @@ public final class WorldText3D {
 			cx += w;
 		}
 
-		// 阴影与正文分两批提交：POLYGON_OFFSET 渲染类型同样带 sortOnUpload，同一批内会被按
-		// 「到相机距离升序」重排 —— 阴影因 +1,+1 侧向偏移到相机略远，会被排到正文之后画而压在上方。
-		// 分批判刷后跨批按提交顺序绘制，阴影必定先画，且不需要任何几何偏置。
-		MultiBufferSource.BufferSource batch = buffers instanceof MultiBufferSource.BufferSource b ? b : null;
-		boolean vanillaShadow = true;
-		if (batch != null) {
-			for (int i = 0; i < mats.length; i++) {
-				if (mats[i] == null) continue;
-				font.drawInBatch(String.valueOf(text.charAt(i)), -ws[i] / 2f + 1f, -GLYPH_HALF + 1f,
-					shadowColor(cols[i]), false, mats[i], batch,
-					Font.DisplayMode.POLYGON_OFFSET, 0, LightCoordsUtil.FULL_BRIGHT);
-			}
-			batch.endBatch();
-			vanillaShadow = false;
-		}
+		// 26.2：逐字提交文本节点。阴影由原版文本渲染器在同一节点内先画（名字牌通道），
+		// 跨节点按提交顺序渲染，旧版「分两批判刷防阴影压字」的问题不再存在。
 		for (int i = 0; i < mats.length; i++) {
 			if (mats[i] == null) continue;
-			font.drawInBatch(String.valueOf(text.charAt(i)), -ws[i] / 2f, -GLYPH_HALF, cols[i], vanillaShadow,
-				mats[i], buffers, Font.DisplayMode.POLYGON_OFFSET, 0, LightCoordsUtil.FULL_BRIGHT);
+			PoseStack pose = new PoseStack();
+			pose.last().pose().set(mats[i]);
+			collector.submitText(pose, -ws[i] / 2f, -GLYPH_HALF,
+				FormattedCharSequence.forward(String.valueOf(text.charAt(i)), Style.EMPTY),
+				true, Font.DisplayMode.POLYGON_OFFSET, LightCoordsUtil.FULL_BRIGHT, cols[i], 0, 0);
 			drawn = true;
 		}
 		return drawn;
@@ -181,31 +177,31 @@ public final class WorldText3D {
 
 	/**
 	 * {@link Component} 版：逐字用 {@link FormattedCharSequence} 绘制，样式（粗体、颜色等）保留。
-	 * 参数含义与 {@link #draw(MultiBufferSource, Camera, String, double, double, double, int, float, float, float, float, Glyph[], float)} 一致。
+	 * 参数含义与 {@link #draw(SubmitNodeCollector, Camera, String, double, double, double, int, float, float, float, float, Glyph[], float)} 一致。
 	 */
-	public static boolean draw(MultiBufferSource buffers, Camera camera, Component text,
+	public static boolean draw(SubmitNodeCollector collector, Camera camera, Component text,
 			double x, double y, double z, int color, float worldScale,
 			float offX, float offY, float scaleMul, Glyph[] glyphs, float alphaMul) {
-		return drawComponent(buffers, camera, text, x, y, z, color, worldScale, offX, offY, scaleMul, glyphs, alphaMul,
+		return drawComponent(collector, camera, text, x, y, z, color, worldScale, offX, offY, scaleMul, glyphs, alphaMul,
 			Font.DisplayMode.NORMAL);
 	}
 
 	/**
-	 * {@link #draw(MultiBufferSource, Camera, Component, double, double, double, int, float, float, float, float, Glyph[], float)}
+	 * {@link #draw(SubmitNodeCollector, Camera, Component, double, double, double, int, float, float, float, float, Glyph[], float)}
 	 * 的「穿透」版：{@code seeThrough = true} 时用 see-through 文字渲染类型（不做深度测试），
 	 * 所以不会被方块 / 实体遮挡，永远盖在世界之上（伤害跳字这类不想被生物挡住的东西用它）。
 	 */
-	public static boolean draw(MultiBufferSource buffers, Camera camera, Component text,
+	public static boolean draw(SubmitNodeCollector collector, Camera camera, Component text,
 			double x, double y, double z, int color, float worldScale,
 			float offX, float offY, float scaleMul, Glyph[] glyphs, float alphaMul, boolean seeThrough) {
-		return drawComponent(buffers, camera, text, x, y, z, color, worldScale, offX, offY, scaleMul, glyphs, alphaMul,
+		return drawComponent(collector, camera, text, x, y, z, color, worldScale, offX, offY, scaleMul, glyphs, alphaMul,
 			seeThrough ? Font.DisplayMode.SEE_THROUGH : Font.DisplayMode.NORMAL);
 	}
 
-	private static boolean drawComponent(MultiBufferSource buffers, Camera camera, Component text,
+	private static boolean drawComponent(SubmitNodeCollector collector, Camera camera, Component text,
 			double x, double y, double z, int color, float worldScale,
 			float offX, float offY, float scaleMul, Glyph[] glyphs, float alphaMul, Font.DisplayMode mode) {
-		if (buffers == null || camera == null || text == null || worldScale <= 0f) {
+		if (collector == null || camera == null || text == null || worldScale <= 0f) {
 			return false;
 		}
 		String raw = text.getString();
@@ -255,37 +251,18 @@ public final class WorldText3D {
 			cx += w;
 		}
 
-		// 先画阴影、后画正文，并且<b>分两批提交</b>。原因：单通道（现代 UI / 字体包）字体用的
-		// see-through 渲染类型带 sortOnUpload，会按「到相机距离升序」重排同一批内的片元；
-		// 阴影因 +1,+1 的偏移在侧向 → 到相机略远 → 会被排到正文之后画，于是"阴影压到文字上面"。
-		// 上传排序只作用于同一批，跨批按提交顺序绘制，所以刷一次缓冲即可保证阴影在正文之下，
-		// 且不需要任何几何/深度偏置（不会有阴影偏移或消失的副作用）。
-		MultiBufferSource.BufferSource batch = buffers instanceof MultiBufferSource.BufferSource b ? b : null;
-		// 只有穿透通道画阴影：常规通道是配套的"遮挡"补画，阴影已由穿透那遍画过
+		// 只有穿透通道画阴影：常规通道是配套的"遮挡"补画，阴影已由穿透那遍画过。
+		// 26.2 阴影顺序由原版文本节点内部保证，dropShadow 直接交给 submitText。
 		boolean withShadow = mode == Font.DisplayMode.SEE_THROUGH;
-		if (withShadow && batch != null) {
-			for (int i = 0; i < mats.length; i++) {
-				if (mats[i] == null) continue;
-				font.drawInBatch(chars[i], -widths[i] / 2f + 1f, -GLYPH_HALF + 1f, shadowColor(cols[i]), false,
-					mats[i], batch, mode, 0, LightCoordsUtil.FULL_BRIGHT);
-			}
-			batch.endBatch();
-			withShadow = false; // 已分批画好
-		}
-		// 正文；拿不到 BufferSource（无法分批判刷）时退回原版内置 dropShadow，尽力而为
-		boolean vanillaShadow = withShadow;
 		for (int i = 0; i < mats.length; i++) {
 			if (mats[i] == null) continue;
-			font.drawInBatch(chars[i], -widths[i] / 2f, -GLYPH_HALF, cols[i], vanillaShadow,
-				mats[i], buffers, mode, 0, LightCoordsUtil.FULL_BRIGHT);
+			PoseStack pose = new PoseStack();
+			pose.last().pose().set(mats[i]);
+			collector.submitText(pose, -widths[i] / 2f, -GLYPH_HALF, chars[i], withShadow,
+				mode, LightCoordsUtil.FULL_BRIGHT, cols[i], 0, 0);
 			drawn = true;
 		}
 		return drawn;
-	}
-
-	/** 阴影色：与原版 dropShadow 完全一致（RGB 各取 1/4，alpha 不变）。 */
-	private static int shadowColor(int argb) {
-		return (argb & 0xFF000000) | ((argb & 0xFCFCFC) >> 2);
 	}
 
 	private static float clamp(float v) {

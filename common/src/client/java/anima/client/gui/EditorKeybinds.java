@@ -38,8 +38,8 @@ public final class EditorKeybinds {
 	public static void handle() {
 		if (OPEN_EDITOR.consumeClick()) {
 			Minecraft mc = Minecraft.getInstance();
-			if (mc.screen == null) {
-				mc.setScreen(new CompositeEditScreen(null, mc.level != null));
+			if (mc.gui.screen() == null) {
+				mc.gui.setScreen(new CompositeEditScreen(null, mc.level != null));
 			}
 		}
 	}

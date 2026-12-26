@@ -58,7 +58,7 @@ public final class WorldProjection {
 	 *         point is behind the camera / degenerate.
 	 */
 	public static float[] project(double worldX, double worldY, double worldZ) {
-		Camera camera = Minecraft.getInstance().gameRenderer.getMainCamera();
+		Camera camera = Minecraft.getInstance().gameRenderer.mainCamera();
 		return project(camera, worldX, worldY, worldZ);
 	}
 
