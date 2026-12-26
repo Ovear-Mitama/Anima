@@ -9,8 +9,9 @@ import com.mojang.blaze3d.platform.NativeImage;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.renderer.texture.TextureContents;
+import net.minecraft.client.renderer.texture.TextureProvider2d;
 import net.minecraft.resources.Identifier;
 
 import anima.Anima;
@@ -22,7 +23,7 @@ import anima.engine.RenderModifier;
 /**
  * A single animated GUI sprite instance. For {@code gui_sprite} definitions it blits UV
  * regions of an existing sheet texture; for {@code gui_dynamic} definitions it lazily stacks
- * the configured frame images into one {@link DynamicTexture}. Effects are evaluated against
+ * the configured frame images into one dynamic texture (26.4.1: registered via TextureProvider). Effects are evaluated against
  * the engine's global clock.
  */
 public final class AnimatedGuiSprite {
@@ -32,7 +33,7 @@ public final class AnimatedGuiSprite {
 	private final Identifier blitTexture;
 
 	private List<FrameSpec> frames;
-	private DynamicTexture dynamicTexture;
+	private boolean dynamicTextureRegistered;
 	private boolean resolved;
 	private boolean closed;
 
@@ -89,7 +90,7 @@ public final class AnimatedGuiSprite {
 		float kx = frame.w() <= 0f ? 1f : w / frame.w();
 		float ky = frame.h() <= 0f ? 1f : h / frame.h();
 		guiGraphics.pose().scale(kx * m.sx, ky * m.sy);
-		guiGraphics.blit(RenderPipelines.GUI_TEXTURED, blitTexture, 0, 0,
+		guiGraphics.blit(GuiPipeline.TEXTURED, blitTexture, 0, 0,
 			frame.u() + m.uvU, frame.v() + m.uvV,
 			(int) frame.w(), (int) frame.h(),
 			(int) def.textureWidth(), (int) def.textureHeight(), color);
@@ -108,10 +109,9 @@ public final class AnimatedGuiSprite {
 
 	/** Releases the underlying dynamic texture. Safe to call multiple times. */
 	public void close() {
-		if (dynamicTexture != null) {
+		if (dynamicTextureRegistered) {
 			Minecraft.getInstance().getTextureManager().release(blitTexture);
-			dynamicTexture.close();
-			dynamicTexture = null;
+			dynamicTextureRegistered = false;
 		}
 		closed = true;
 	}
@@ -158,9 +158,14 @@ public final class AnimatedGuiSprite {
 				images[i].close();
 			}
 
-			dynamicTexture = new DynamicTexture(() -> "anima_dynamic/" + def.id().getPath(), stacked);
-			mc.getTextureManager().register(blitTexture, dynamicTexture);
-			dynamicTexture.upload();
+			// 26.4.1：DynamicTexture 移除，改注册纹理 provider（getTexture 惰性上传）
+			mc.getTextureManager().registerProvider(blitTexture, new TextureProvider2d() {
+				@Override
+				public TextureContents prepareState(net.minecraft.server.packs.resources.ResourceManager rm, Identifier id) {
+					return new TextureContents(stacked, null);
+				}
+			});
+			dynamicTextureRegistered = true;
 
 			List<FrameSpec> specs = new ArrayList<>(images.length);
 			for (int i = 0; i < images.length; i++) {

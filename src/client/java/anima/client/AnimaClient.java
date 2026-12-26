@@ -35,6 +35,6 @@ public class AnimaClient implements ClientModInitializer {
 
 		// 26.1：HudRenderCallback 改为 HudElementRegistry（HudElement#extractRenderState）
 		HudElementRegistry.addLast(Anima.id("demo_hud"),
-			(guiGraphics, deltaTracker) -> DemoHud.extractRenderState(guiGraphics));
+			guiGraphics -> DemoHud.extractRenderState(guiGraphics));
 	}
 }

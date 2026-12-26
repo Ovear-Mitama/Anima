@@ -447,7 +447,7 @@ public class CompositeEditScreen extends Screen {
 			if (children.get(i) instanceof net.minecraft.client.gui.components.AbstractWidget aw) {
 				boolean inPanelColumn = aw.getX() >= left && aw.getX() <= right;
 				if (inPanelColumn && (aw.getY() < top || aw.getY() + aw.getHeight() > bottom)) {
-					aw.visible = false;
+					aw.setVisible(false);
 				}
 			}
 		}
@@ -2496,18 +2496,10 @@ public class CompositeEditScreen extends Screen {
 		if (win == 0L) {
 			return;
 		}
-		double[] mx = new double[1];
-		double[] my = new double[1];
-		mx[0] = mc.mouseHandler.xpos(); my[0] = mc.mouseHandler.ypos();
-		// GLFW 以屏幕坐标报告光标，因此除数必须是窗口的屏幕尺寸
-		// —— 正是原版 MouseHandler 所用的。除以帧缓冲尺寸
-		// （getWidth）会在 Windows/GPU 缩放不为 100% 时悄悄重新缩放位置，
-		// 而由于此轮询每帧运行，它会覆盖来自鼠标事件的（正确）位置
-		// —— 于是拖动看起来“只移动了一次”。
-		double gw = Math.max(1, mc.getWindow().getScreenWidth());
-		double gh = Math.max(1, mc.getWindow().getScreenHeight());
-		double guiX = mx[0] * this.width / gw;
-		double guiY = my[0] * this.height / gh;
+		// 26.4.1：MouseHandler 直接提供 GUI 缩放坐标（按窗口屏幕尺寸换算，
+		// 与旧版 GLFW 屏幕坐标 → GUI 的换算一致，避免 GPU 缩放不为 100% 时的错位）。
+		double guiX = mc.mouseHandler.getScaledXPos(mc.getWindow());
+		double guiY = mc.mouseHandler.getScaledYPos(mc.getWindow());
 		double dx = pollValid ? guiX - pollX : 0;
 		double dy = pollValid ? guiY - pollY : 0;
 		pollX = guiX;
@@ -2874,9 +2866,12 @@ public class CompositeEditScreen extends Screen {
 		if (win == 0L) {
 			return;
 		}
-		boolean left = mc.mouseHandler.isLeftPressed();
-		boolean right = mc.mouseHandler.isRightPressed();
-		boolean middle = mc.mouseHandler.isMiddlePressed();
+		// 26.4.1：MouseHandler 不再暴露按键状态，用 SDL 鼠标掩码
+		// （SDL_BUTTON_LEFT=1/MIDDLE=2/RIGHT=3 → 掩码 1/2/4）
+		int buttons = org.lwjgl.sdl.SDLMouse.SDL_GetMouseState(null, null);
+		boolean left = (buttons & 1) != 0;
+		boolean right = (buttons & 4) != 0;
+		boolean middle = (buttons & 2) != 0;
 		if (lookDrag && !left) {
 			lookDrag = false;
 		}
@@ -2940,12 +2935,14 @@ public class CompositeEditScreen extends Screen {
 	}
 
 	@Override
-	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+	public void extractBackground(GuiGraphicsExtractor g) {
 		// 留空：不绘制原版的模糊层
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+	public void extractRenderState(GuiGraphicsExtractor g) {
+		int mouseX = g.mouseX();
+		int mouseY = g.mouseY();
 		long now = System.currentTimeMillis();
 		if (lastFrameMs < 0) {
 			lastFrameMs = now;
@@ -3007,7 +3004,7 @@ public class CompositeEditScreen extends Screen {
 		renderCommandEditorBackground(g);
 
 		// 控件在 init() 中按相同的窗口偏移定位，因此它们能对齐
-		super.extractRenderState(g, lmx, lmy, partialTick);
+		super.extractRenderState(g);
 
 		// 右键下拉菜单绘制在窗口之上（如同原生的上下文菜单）
 		renderContextMenu(g, mouseX, mouseY);
@@ -3536,7 +3533,7 @@ public class CompositeEditScreen extends Screen {
 	private void closeParticlePicker() {
 		particleListOpen = false;
 		if (searchBox != null) {
-			searchBox.visible = false;
+			searchBox.setVisible(false);
 		}
 	}
 

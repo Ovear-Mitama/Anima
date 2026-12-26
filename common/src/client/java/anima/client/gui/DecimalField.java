@@ -118,9 +118,9 @@ public class DecimalField extends EditBox {
 
 	/** Same VS-style underlined input as NumberField (|____|, no box). */
 	@Override
-	public void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+	public void extractWidgetRenderState(GuiGraphicsExtractor g) {
 		boolean foc = isFocused();
-		boolean over = isHoveredOrFocused();
+		boolean over = (isHovered() || isFocused());
 		int x = getX();
 		int y = getY();
 		int w = getWidth();

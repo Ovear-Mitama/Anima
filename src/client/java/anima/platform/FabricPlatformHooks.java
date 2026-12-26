@@ -28,8 +28,9 @@ public class FabricPlatformHooks extends PlatformHooks {
 		worldHooks.add(hook);
 		if (!worldEventRegistered) {
 			worldEventRegistered = true;
-			// 26.1：WorldRenderEvents 更名为 LevelRenderEvents，相机 / 缓冲改由上下文提供
-			LevelRenderEvents.AFTER_TRANSLUCENT_FEATURES.register(context -> {
+			// 26.4.1：AFTER_TRANSLUCENT_FEATURES 的上下文不再提供缓冲；
+			// COLLECT_SUBMITS 的 LevelSubmitContext 提供 submitNodeCollector + poseStack
+			LevelRenderEvents.COLLECT_SUBMITS.register(context -> {
 				Camera camera = context.gameRenderer().mainCamera();
 				// 传游戏帧插值（tick 间 0..1）：否则回调里 getPosition(pt) 拿的是每 tick 的
 				// 未插值位置，跟踪实体跳跃字会一卡一卡（20tps 步进）。

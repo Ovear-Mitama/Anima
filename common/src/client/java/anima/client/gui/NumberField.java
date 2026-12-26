@@ -103,9 +103,9 @@ public class NumberField extends EditBox {
 
 	/** Custom draw: VS-style underlined input (|____|, no box). Focus draws a thicker accent line. */
 	@Override
-	public void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+	public void extractWidgetRenderState(GuiGraphicsExtractor g) {
 		boolean foc = isFocused();
-		boolean over = isHoveredOrFocused();
+		boolean over = (isHovered() || isFocused());
 		int x = getX();
 		int y = getY();
 		int w = getWidth();

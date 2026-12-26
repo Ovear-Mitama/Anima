@@ -8,7 +8,7 @@ import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
-import net.neoforged.neoforge.client.event.RenderGuiEvent;
+import net.neoforged.neoforge.client.event.RenderHudEvent;
 import net.neoforged.neoforge.client.event.SubmitCustomGeometryEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.AddPackFindersEvent;
@@ -33,7 +33,7 @@ public class AnimaNeoForge {
 		modBus.addListener((AddPackFindersEvent event) -> hooks.onAddPackFinders(event));
 		modBus.addListener((AddClientReloadListenersEvent event) -> hooks.onAddReloadListeners(event));
 		NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> hooks.onClientTick(event));
-		NeoForge.EVENT_BUS.addListener((RenderGuiEvent.Post event) -> DemoHud.extractRenderState(event.getGuiGraphics()));
+		NeoForge.EVENT_BUS.addListener((RenderHudEvent.Post event) -> DemoHud.extractRenderState(event.getGuiGraphics()));
 
 		if (FMLEnvironment.getDist() == Dist.CLIENT) {
 			// 编辑器按键（默认未指定，需在「按键控制」里自行绑定）；不开 Mod Menu 也能进编辑器

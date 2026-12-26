@@ -19,8 +19,8 @@ public class ThemeButton extends Button {
 	}
 
 	@Override
-	protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-		boolean over = isHoveredOrFocused();
+	protected void extractContents(GuiGraphicsExtractor g) {
+		boolean over = isHovered() || isFocused();
 		int border = over ? GuiTheme.ACCENT : GuiTheme.BORDER;
 		int bg = over ? GuiTheme.PANEL_HOVER : GuiTheme.PANEL;
 		g.fill(getX(), getY(), getX() + getWidth(), getY() + getHeight(), border);

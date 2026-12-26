@@ -3,7 +3,7 @@ package anima.text;
 import com.google.gson.JsonObject;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 
 import anima.engine.RenderModifier;
@@ -120,7 +120,7 @@ public final class SpriteText {
 			}
 			int u = (idx % atlas.columns()) * atlas.cellW();
 			int v = (idx / atlas.columns()) * atlas.cellH();
-			g.blit(RenderPipelines.GUI_TEXTURED, atlas.texture(), Math.round(cx), 0,
+			g.blit(GuiPipeline.TEXTURED, atlas.texture(), Math.round(cx), 0,
 				(float) u, (float) v, atlas.cellW(), atlas.cellH(), texW, texH, tint);
 			cx += atlas.cellW();
 		}
