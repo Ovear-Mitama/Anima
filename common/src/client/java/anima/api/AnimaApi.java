@@ -2,6 +2,7 @@ package anima.api;
 
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
@@ -525,6 +526,17 @@ public final class AnimaApi {
 			Consumer<ClipEditorResult> onSave) {
 		Minecraft mc = Minecraft.getInstance();
 		mc.setScreen(new CompositeEditScreen(parent, mc.level != null, clips, textProps, previewText, onSave));
+	}
+
+	/** 「动画」窗口里的一项：名字 + 取初始数据 / 接收编辑结果的回调。 */
+	public record ModAnimation(String id, String name, Supplier<JsonArray> clips, Supplier<JsonObject> textProps,
+			String previewText, Consumer<ClipEditorResult> onSave) {
+	}
+
+	/** 打开剪辑编辑器，并显示「当前 mod 的动画」切换窗口。 */
+	public static void openClipEditor(Screen parent, String modName, List<ModAnimation> animations, int initialIndex) {
+		Minecraft mc = Minecraft.getInstance();
+		mc.setScreen(new CompositeEditScreen(parent, mc.level != null, modName, animations, initialIndex));
 	}
 
 	/** 文本对象属性的字段顺序：位置 X/Y/Z、缩放、透明度。 */

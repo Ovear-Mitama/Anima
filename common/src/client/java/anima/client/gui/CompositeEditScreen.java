@@ -107,6 +107,10 @@ public class CompositeEditScreen extends Screen {
 	private boolean initialClipsLoaded;
 	private boolean initialTextPropsLoaded;
 	private boolean clipsHandedBack;
+	/** 「动画」切换窗口：当前 mod 的多个动画（null = 不显示）。 */
+	private String animModName;
+	private List<AnimaApi.ModAnimation> animations;
+	private int animIndex;
 
 	/** 可见的面板行：分组标题始终显示，条目仅在其分类展开时显示。 */
 	private List<Object> rows() {
@@ -353,6 +357,16 @@ public class CompositeEditScreen extends Screen {
 			int py = y + (h - 9) / 2 + Math.round(m.ty);
 			g.text(font, text, px, py, color);
 		};
+	}
+
+	/** 带「动画」切换窗口的构造：同一个编辑器里切换当前 mod 的多个动画。 */
+	public CompositeEditScreen(Screen parent, boolean overlay, String modName, List<AnimaApi.ModAnimation> animations,
+			int initialIndex) {
+		this(parent, overlay, animations.get(initialIndex).clips().get(), animations.get(initialIndex).textProps().get(),
+				animations.get(initialIndex).previewText(), animations.get(initialIndex).onSave());
+		this.animModName = modName;
+		this.animations = animations;
+		this.animIndex = initialIndex;
 	}
 
 	public static Screen configScreenFactory(Screen parent) {
@@ -2140,6 +2154,9 @@ public class CompositeEditScreen extends Screen {
 		if (cmdEditorOpen) {
 			return true;
 		}
+		if (button == 0 && clickAnimationWindow(mouseX, mouseY)) {
+			return true;
+		}
 		// 窗口拖动手柄（屏幕空间）：拖动窗口的标题栏会移动该窗口
 		if (button == 0) {
 			for (int region = 1; region <= 2; region++) {
@@ -3072,6 +3089,83 @@ public class CompositeEditScreen extends Screen {
 		// 留空：不绘制原版的模糊层
 	}
 
+	private static final int ANIM_ROW_H = 16;
+
+	private int animWinX() {
+		return Math.max(4, centerX() + 6);
+	}
+
+	private int animWinY() {
+		return centerY() + 2;
+	}
+
+	private int animWinW() {
+		int w = 10 + this.font.width(animModName == null ? "" : animModName) + 10;
+		if (animations != null) {
+			for (AnimaApi.ModAnimation a : animations) {
+				w += this.font.width(a.name()) + 12;
+			}
+		}
+		return w;
+	}
+
+	private void renderAnimationWindow(GuiGraphicsExtractor g, int mx, int my) {
+		if (animations == null || animations.isEmpty()) {
+			return;
+		}
+		int x = animWinX();
+		int y = animWinY();
+		int w = animWinW();
+		g.fill(x, y, x + w, y + ANIM_ROW_H, 0xE6202020);
+		g.fill(x, y, x + w, y + 1, GuiTheme.ACCENT);
+		int cx = x + 6;
+		g.text(this.font, animModName == null ? "" : animModName, cx, y + 4, GuiTheme.SUBTEXT, false);
+		cx += this.font.width(animModName == null ? "" : animModName) + 10;
+		for (int i = 0; i < animations.size(); i++) {
+			String name = animations.get(i).name();
+			int tw = this.font.width(name);
+			boolean sel = i == animIndex;
+			boolean hover = mx >= cx - 3 && mx <= cx + tw + 3 && my >= y && my <= y + ANIM_ROW_H;
+			if (sel || hover) {
+				g.fill(cx - 3, y + 2, cx + tw + 3, y + ANIM_ROW_H - 2, sel ? GuiTheme.ACCENT_DARK : GuiTheme.PANEL_HOVER);
+			}
+			g.text(this.font, name, cx, y + 4, sel ? 0xFFFFFFFF : GuiTheme.TEXT, false);
+			cx += tw + 12;
+		}
+	}
+
+	private boolean clickAnimationWindow(double mx, double my) {
+		if (animations == null || animations.isEmpty()) {
+			return false;
+		}
+		int x = animWinX();
+		int y = animWinY();
+		if (mx < x || mx > x + animWinW() || my < y || my > y + ANIM_ROW_H) {
+			return false;
+		}
+		int cx = x + 6 + this.font.width(animModName == null ? "" : animModName) + 10;
+		for (int i = 0; i < animations.size(); i++) {
+			int tw = this.font.width(animations.get(i).name());
+			if (mx >= cx - 3 && mx <= cx + tw + 3) {
+				switchAnimation(i);
+				return true;
+			}
+			cx += tw + 12;
+		}
+		return true;
+	}
+
+	private void switchAnimation(int i) {
+		if (animations == null || i == animIndex || i < 0 || i >= animations.size()) {
+			return;
+		}
+		if (!clipsHandedBack && onSave != null) {
+			clipsHandedBack = true;
+			onSave.accept(new ClipEditorResult(dumpClips(), dumpTextProps()));
+		}
+		Minecraft.getInstance().setScreen(new CompositeEditScreen(parent, overlay, animModName, animations, i));
+	}
+
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
 		long now = System.currentTimeMillis();
@@ -3129,6 +3223,8 @@ public class CompositeEditScreen extends Screen {
 		g.pose().translate(tlDx0, tlDy0);
 		renderTimeline(g, lmx, lmy);
 		g.pose().popMatrix();
+
+		renderAnimationWindow(g, mouseX, mouseY);
 
 		// /particle 弹窗背景绘制在控件之下（其输入框/按钮都是控件，
 		// 因此必须在此之后绘制），其边框会在下面重新绘制到顶层

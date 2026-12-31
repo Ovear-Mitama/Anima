@@ -21,9 +21,6 @@
 		],
 		"client": [
 			"anima.client.AnimaClient"
-		],
-		"modmenu": [
-			"anima.compat.modmenu.ModMenuIntegration"
 		]
 	},
 	"mixins": [
