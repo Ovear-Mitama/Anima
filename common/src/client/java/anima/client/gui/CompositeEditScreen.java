@@ -3133,7 +3133,7 @@ public class CompositeEditScreen extends Screen {
 	private static final int ANIM_ROW_H = HANDLE_H;
 
 	private int animWinX() {
-		return listW() + 2;
+		return listW();
 	}
 
 	private int animWinY() {
@@ -3141,10 +3141,10 @@ public class CompositeEditScreen extends Screen {
 	}
 
 	private int animWinW() {
-		int w = 4 + this.font.width(animModName == null ? "" : animModName) + 8;
+		int w = 2 + this.font.width(animModName == null ? "" : animModName) + 4;
 		if (animations != null) {
 			for (AnimaApi.ModAnimation a : animations) {
-				w += this.font.width(a.name()) + 8;
+				w += this.font.width(a.name()) + 4;
 			}
 		}
 		return w;
@@ -3159,19 +3159,19 @@ public class CompositeEditScreen extends Screen {
 		int w = animWinW();
 		g.fill(x, y, x + w, y + ANIM_ROW_H, 0xE6202020);
 		g.fill(x, y, x + w, y + 1, GuiTheme.ACCENT);
-		int cx = x + 4;
+		int cx = x + 2;
 		g.text(this.font, animModName == null ? "" : animModName, cx, y + 1, GuiTheme.SUBTEXT, false);
-		cx += this.font.width(animModName == null ? "" : animModName) + 8;
+		cx += this.font.width(animModName == null ? "" : animModName) + 4;
 		for (int i = 0; i < animations.size(); i++) {
 			String name = animations.get(i).name();
 			int tw = this.font.width(name);
 			boolean sel = i == animIndex;
-			boolean hover = mx >= cx - 2 && mx <= cx + tw + 2 && my >= y && my <= y + ANIM_ROW_H;
+			boolean hover = mx >= cx && mx < cx + tw + 4 && my >= y && my <= y + ANIM_ROW_H;
 			if (sel || hover) {
-				g.fill(cx - 2, y + 1, cx + tw + 2, y + ANIM_ROW_H - 1, sel ? GuiTheme.ACCENT_DARK : GuiTheme.PANEL_HOVER);
+				g.fill(cx, y + 1, cx + tw + 4, y + ANIM_ROW_H, sel ? GuiTheme.ACCENT_DARK : GuiTheme.PANEL_HOVER);
 			}
-			g.text(this.font, name, cx, y + 1, sel ? 0xFFFFFFFF : GuiTheme.TEXT, false);
-			cx += tw + 8;
+			g.text(this.font, name, cx + 2, y + 1, sel ? 0xFFFFFFFF : GuiTheme.TEXT, false);
+			cx += tw + 4;
 		}
 	}
 
@@ -3184,14 +3184,14 @@ public class CompositeEditScreen extends Screen {
 		if (mx < x || mx > x + animWinW() || my < y || my > y + ANIM_ROW_H) {
 			return false;
 		}
-		int cx = x + 4 + this.font.width(animModName == null ? "" : animModName) + 8;
+		int cx = x + 2 + this.font.width(animModName == null ? "" : animModName) + 4;
 		for (int i = 0; i < animations.size(); i++) {
 			int tw = this.font.width(animations.get(i).name());
-			if (mx >= cx - 2 && mx <= cx + tw + 2) {
+			if (mx >= cx && mx < cx + tw + 4) {
 				switchAnimation(i);
 				return true;
 			}
-			cx += tw + 8;
+			cx += tw + 4;
 		}
 		return true;
 	}
@@ -3219,12 +3219,12 @@ public class CompositeEditScreen extends Screen {
 		String[] labels = topMenuLabels();
 		int total = 0;
 		for (String s : labels) {
-			total += this.font.width(s) + 10;
+			total += this.font.width(s) + 4;
 		}
 		int[] xs = new int[5];
 		xs[0] = Math.max(0, (pw - total) / 2);
 		for (int i = 0; i < 4; i++) {
-			xs[i + 1] = xs[i] + this.font.width(labels[i]) + 10;
+			xs[i + 1] = xs[i] + this.font.width(labels[i]) + 4;
 		}
 		return xs;
 	}
@@ -3309,13 +3309,13 @@ public class CompositeEditScreen extends Screen {
 	private void renderTopMenu(GuiGraphicsExtractor g, int mx, int my) {
 		int[] xs = topMenuX();
 		String[] labels = topMenuLabels();
-		g.fill(xs[0] - 2, 0, xs[4] + 2, MENU_BAR_H, 0xE6181818);
+		g.fill(xs[0], 0, xs[4], MENU_BAR_H, 0xE6181818);
 		int hov = topMenuItemAt(mx, my);
 		for (int i = 0; i < 4; i++) {
 			if (i == hov || (i == 0 && topMenuOpen == 1)) {
-				g.fill(xs[i], 0, xs[i + 1] - 1, MENU_BAR_H, GuiTheme.PANEL_HOVER);
+				g.fill(xs[i], 0, xs[i + 1], MENU_BAR_H, GuiTheme.PANEL_HOVER);
 			}
-			g.text(this.font, labels[i], xs[i] + 5, 1, GuiTheme.TEXT);
+			g.text(this.font, labels[i], xs[i] + 2, 1, GuiTheme.TEXT);
 		}
 		if (topMenuOpen == 1) {
 			String[] opt = windowMenuLabels();
