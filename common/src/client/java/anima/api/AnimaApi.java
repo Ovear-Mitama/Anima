@@ -22,6 +22,7 @@ import anima.client.world.ClipParticles;
 import anima.client.world.TextSpread;
 import anima.client.world.WorldParticles;
 import anima.client.world.WorldProjection;
+import anima.client.world.WorldImage3D;
 import anima.client.world.WorldText;
 import anima.client.world.WorldText3D;
 import anima.engine.AnimationEngine;
@@ -30,6 +31,7 @@ import anima.manager.AnimatedTextureManager;
 import anima.manager.AnimationConfigStore;
 import anima.manager.AnimationDefinition;
 import anima.manager.AnimationType;
+import anima.manager.VirtualAnimationPack;
 import anima.platform.PlatformHooks;
 import anima.platform.WorldRenderHook;
 import anima.text.AnimatedTextStyle;
@@ -162,6 +164,46 @@ public final class AnimaApi {
 				| Math.round(clamp01(anim.b) * (color & 0xFF));
 		}
 		return WorldText3D.draw(buffers, camera, text, x, y, z, rgb, worldScale, offX, offY, scale, glyphs, alpha, seeThrough);
+	}
+
+	/**
+	 * 在世界里画一张 <b>3D 图片</b>（billboard，面向相机，有透视、随距离缩放）。
+	 * 与 {@link #drawWorldText3D} 使用同一套坐标系：原点在图片中心，{@code widthPx × heightPx}
+	 * 为图片的像素尺寸（可用动态纹理的宽高），{@code worldScale} 表示 1 像素 = 多少个方块。
+	 * <p>
+	 * 图片用带自发光的半透明渲染类型绘制，适合打击特效这类自定义图片特效。
+	 *
+	 * @param color      ARGB 颜色（alpha 通道与 {@code alphaMul} 相乘）
+	 * @param alphaMul   额外透明度倍率（0-1）
+	 * @param rotationRad 绕图片中心的旋转（弧度）
+	 */
+	public static boolean drawWorldImage3D(MultiBufferSource buffers, Camera camera, Identifier texture,
+			double x, double y, double z, float widthPx, float heightPx, float worldScale,
+			int color, float alphaMul, float rotationRad) {
+		return WorldImage3D.draw(buffers, camera, texture, x, y, z, widthPx, heightPx, worldScale,
+			color, alphaMul, rotationRad);
+	}
+
+	/** {@link #drawWorldImage3D(MultiBufferSource, Camera, Identifier, double, double, double, float, float, float, int, float, float)} 的无旋转重载。 */
+	public static boolean drawWorldImage3D(MultiBufferSource buffers, Camera camera, Identifier texture,
+			double x, double y, double z, float widthPx, float heightPx, float worldScale,
+			int color, float alphaMul) {
+		return WorldImage3D.draw(buffers, camera, texture, x, y, z, widthPx, heightPx, worldScale,
+			color, alphaMul, 0f);
+	}
+
+	/**
+	 * 注册一个<b>虚拟客户端资源</b>：不写磁盘，直接以字节形式暴露给资源包系统
+	 * （例如运行期导入的 {@code .ogg} 音效 —— 需要满足原版 {@code sounds/<name>.ogg} 的路径约定）。
+	 * 资源在下次资源重载/音效表刷新时被发现。
+	 */
+	public static void registerVirtualResource(Identifier location, byte[] data) {
+		VirtualAnimationPack.putVirtualResource(location, data);
+	}
+
+	/** 移除一个虚拟客户端资源（不存在则忽略）。 */
+	public static void removeVirtualResource(Identifier location) {
+		VirtualAnimationPack.removeVirtualResource(location);
 	}
 
 	/**
