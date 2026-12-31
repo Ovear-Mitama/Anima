@@ -1116,7 +1116,7 @@ public class CompositeEditScreen extends Screen {
 			return childRemoveY();
 		}
 		if (isImageSelected()) {
-			return p3dParamY(3); // 图片 / 选择图片 / 图片缩放 三行
+			return p3dParamY(4); // 图片 / 选择图片 / 图片缩放 / 图片颜色 四行
 		}
 		if (!isParticleSelected()) {
 			return hideSpeed() ? speedY() : speedY() + ROW_H;
@@ -1203,6 +1203,10 @@ public class CompositeEditScreen extends Screen {
 				})));
 			addRenderableWidget(new DecimalField(this.font, wx, wy + p3dParamY(2), pw, FIELD_H, 0.01, 20, 0.05,
 				L10n.tr("anima.ui.prop.image_scale"), param(selectedClip, "scale", 1.0), v -> setImageScale(v)));
+			SearchField colorField = new SearchField(this.font, wx, wy + p3dParamY(3), pw, FIELD_H,
+				L10n.tr("anima.ui.prop.image_color"), s -> setImageColor(s));
+			colorField.setValue(imageColorHex(selectedClip));
+			addRenderableWidget(colorField);
 		}
 		if (isParticleGroup()) {
 			if (hasGroupChild()) {
@@ -1488,6 +1492,48 @@ public class CompositeEditScreen extends Screen {
 			o = new JsonObject();
 		}
 		o.addProperty(key, value);
+		CompositeClip updated = old.withParams(o.toString());
+		replaceClip(old, updated);
+		if (selectedClip == old) {
+			selectedClip = updated;
+		}
+	}
+
+	/** 图片剪辑 params.color（6 位 RGB 十六进制，默认白色）。 */
+	private static int imageColor(CompositeClip c) {
+		if (c == null || c.params() == null || c.params().isBlank()) {
+			return 0xFFFFFFFF;
+		}
+		try {
+			JsonElement e = JsonParser.parseString(c.params()).getAsJsonObject().get("color");
+			if (e == null || e.isJsonNull()) {
+				return 0xFFFFFFFF;
+			}
+			String s = e.getAsString().trim();
+			if (s.startsWith("#")) {
+				s = s.substring(1);
+			}
+			return 0xFF000000 | Integer.parseInt(s, 16);
+		} catch (RuntimeException e) {
+			return 0xFFFFFFFF;
+		}
+	}
+
+	private static String imageColorHex(CompositeClip c) {
+		return String.format("%06X", imageColor(c) & 0xFFFFFF);
+	}
+
+	private void setImageColor(String value) {
+		if (selectedClip == null || !isImageSelected()) {
+			return;
+		}
+		String hex = value == null ? "" : value.trim().replace("#", "");
+		if (!hex.matches("[0-9a-fA-F]{6}") || imageColorHex(selectedClip).equalsIgnoreCase(hex)) {
+			return;
+		}
+		CompositeClip old = selectedClip;
+		JsonObject o = clipParams(old);
+		o.addProperty("color", hex.toUpperCase(java.util.Locale.ROOT));
 		CompositeClip updated = old.withParams(o.toString());
 		replaceClip(old, updated);
 		if (selectedClip == old) {
@@ -3072,7 +3118,7 @@ public class CompositeEditScreen extends Screen {
 
 		g.pose().pushMatrix();
 		g.pose().translate(propDx, propDy);
-		renderProperty(g);
+		renderProperty(g, lmx - propDx, lmy - propDy);
 		// 标题栏横跨面板整个宽度（包括两侧 2px 的间隙），因此顶部
 		// 边缘不再显得比其后的面板短；其文字保持与面板窗口
 		// 标题相同的缩进
@@ -3876,7 +3922,7 @@ public class CompositeEditScreen extends Screen {
 			float iy = objectY() + (float) param(c, "oy", 0);
 			float iz = objectZ() + (float) param(c, "oz", 0);
 			AnimaApi.drawWorldImage3D(buffers, camera, img.texture(), ix, iy, iz,
-				img.width(), img.height(), IMAGE_WORLD_SCALE * scale, 0xFFFFFFFF, 1f);
+				img.width(), img.height(), IMAGE_WORLD_SCALE * scale, imageColor(c), 1f);
 		}
 	}
 
@@ -4592,7 +4638,7 @@ public class CompositeEditScreen extends Screen {
 		return Math.max(0f, Math.min(1f, v));
 	}
 
-	private void renderProperty(GuiGraphicsExtractor g) {
+	private void renderProperty(GuiGraphicsExtractor g, int mx, int my) {
 		int px = propX();
 		int lx = px + PROP_INSET; // 标题/数值保持与面板文字相同的左缩进
 		int right = propRight();
@@ -4653,6 +4699,7 @@ public class CompositeEditScreen extends Screen {
 				if (isImageSelected()) {
 					drawSmallLabel(g, L10n.tr("anima.ui.prop.image"), lx, p3dParamY(0) - 6, GuiTheme.SUBTEXT);
 					drawSmallLabel(g, L10n.tr("anima.ui.prop.image_scale"), lx, p3dParamY(2) - 6, GuiTheme.SUBTEXT);
+					drawSmallLabel(g, L10n.tr("anima.ui.prop.image_color"), lx, p3dParamY(3) - 6, GuiTheme.SUBTEXT);
 				}
 				drawSmallLabel(g, L10n.tr("anima.ui.prop.duration"), lx, durY() - 6, GuiTheme.SUBTEXT);
 			}
@@ -4665,6 +4712,13 @@ public class CompositeEditScreen extends Screen {
 		// 否则它会被裁掉，只保留可点击状态（不可见列表 bug）
 		if (selectedClip != null) {
 			renderParticlePicker(g);
+		}
+		if (isImageSelected() && mx >= lx && mx <= fieldR && my >= p3dParamY(3) && my < p3dParamY(3) + FIELD_H) {
+			String hint = L10n.tr("anima.ui.hint.image_color");
+			int hw = this.font.width(hint) + 8;
+			int hx = Math.min(mx + 8, this.width - hw - 2);
+			g.fill(hx, my + 12, hx + hw, my + 26, 0xE0101010);
+			g.text(this.font, hint, hx + 4, my + 15, GuiTheme.TEXT);
 		}
 	}
 

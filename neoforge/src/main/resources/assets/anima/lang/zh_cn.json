@@ -173,5 +173,7 @@
 	"anima.ui.type.world_sprite_hint": "世界内精灵动画 (F3+T 重载后生效)",
 	"key.categories.anima": "Anima",
 	"key.anima.editor": "打开动画编辑器",
-	"key.anima.play_pause": "播放 / 暂停（编辑器）"
+	"key.anima.play_pause": "播放 / 暂停（编辑器）",
+	"anima.ui.prop.image_color": "图片颜色",
+	"anima.ui.hint.image_color": "根据设置的颜色将图片颜色进行修改。"
 }
