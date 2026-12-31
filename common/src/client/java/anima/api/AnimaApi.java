@@ -206,6 +206,55 @@ public final class AnimaApi {
 		VirtualAnimationPack.removeVirtualResource(location);
 	}
 
+	// ------------------------------------------------------------------ 世界图片（编辑器图片剪辑）
+
+	/** 一张可绘制的世界图片：纹理 + 像素尺寸 + 每帧动画推进。 */
+	public interface WorldImage {
+		Identifier texture();
+
+		int width();
+
+		int height();
+
+		/** 推进动画帧（每帧调用一次，由使用方决定是否播放）。 */
+		void tick();
+	}
+
+	/**
+	 * 宿主模组提供世界图片的解析与选择能力。Anima 的剪辑编辑器据此在属性面板里
+	 * 显示「选择图片」按钮，并在世界预览中绘制图片剪辑。
+	 */
+	public interface WorldImageSource {
+		/** 按名称解析一张图片；找不到时返回 {@code null}。 */
+		WorldImage resolve(String name);
+
+		/** 打开图片选择器；用户完成选择后回调图片名（取消时回调 {@code null}）。 */
+		void pick(java.util.function.Consumer<String> onPicked);
+	}
+
+	private static volatile WorldImageSource worldImageSource;
+
+	/** 注册世界图片源（宿主模组在客户端初始化时调用；只保留最后一次注册）。 */
+	public static void registerWorldImageSource(WorldImageSource source) {
+		worldImageSource = source;
+	}
+
+	/** 按名称解析世界图片；未注册图片源或找不到时返回 {@code null}。 */
+	public static WorldImage resolveWorldImage(String name) {
+		WorldImageSource s = worldImageSource;
+		return s == null || name == null || name.isBlank() ? null : s.resolve(name);
+	}
+
+	/** 打开宿主的图片选择器（未注册图片源时直接回调 {@code null}）。 */
+	public static void pickWorldImage(java.util.function.Consumer<String> onPicked) {
+		WorldImageSource s = worldImageSource;
+		if (s == null) {
+			onPicked.accept(null);
+		} else {
+			s.pick(onPicked);
+		}
+	}
+
 	/**
 	 * 逐字剪辑求值：返回 {@code text} 在 {@code timeMs} 时刻的逐字变换（没有活跃剪辑时返回
 	 * {@code null}，此时按整段绘制即可）。剪辑列表可用 {@link CharClips.Clip} 直接构造，或由

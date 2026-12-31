@@ -36,6 +36,7 @@ import anima.client.world.WorldText3D;
 import anima.engine.AnimationEngine;
 import anima.engine.RenderModifier;
 import anima.api.IAnimationEffect;
+import anima.api.AnimaApi;
 import anima.manager.AnimationConfigStore;
 import anima.platform.PlatformHooks;
 import anima.client.lang.L10n;
@@ -79,7 +80,8 @@ public class CompositeEditScreen extends Screen {
 			new EffectPreset("char_drift_in", L10n.tr("anima.ui.effect.drift_in"), 1000, L10n.tr("anima.ui.cat.enter")),
 			new EffectPreset("fade_out", L10n.tr("anima.ui.effect.fade_out"), 1000, L10n.tr("anima.ui.cat.exit")),
 			new EffectPreset("typewriter_out", L10n.tr("anima.ui.effect.typewriter_out"), 1000, L10n.tr("anima.ui.cat.exit")),
-			new EffectPreset("particle_add", "+", 1000, L10n.tr("anima.ui.cat.particle")));
+			new EffectPreset("particle_add", "+", 1000, L10n.tr("anima.ui.cat.particle")),
+			new EffectPreset("image", L10n.tr("anima.ui.effect.image"), 1000, L10n.tr("anima.ui.cat.image")));
 	}
 
 	/**
@@ -1072,6 +1074,11 @@ public class CompositeEditScreen extends Screen {
 		return selectedClip != null && "particle_group".equals(selectedClip.effect());
 	}
 
+	/** 「图片」剪辑：在世界里绘制一张由宿主模组提供的图片。 */
+	private boolean isImageSelected() {
+		return selectedClip != null && "image".equals(selectedClip.effect());
+	}
+
 	// 当前选中动画条各属性行的垂直布局（Y）（26px 间距；
 	// 标题绘制在每个输入框上方 11px 处，因此不再紧贴输入框）
 	/** 名称行（仅在选中动画条时）—— 动画条可编辑的时间线名称。 */
@@ -1106,6 +1113,9 @@ public class CompositeEditScreen extends Screen {
 			// 子项模式没有 动画时长 行：最后一行是它自己的 移除该粒子，因此对象
 			// 属性块（子项不使用）紧接其下方开始
 			return childRemoveY();
+		}
+		if (isImageSelected()) {
+			return p3dParamY(3); // 图片 / 选择图片 / 图片缩放 三行
 		}
 		if (!isParticleSelected()) {
 			return hideSpeed() ? speedY() : speedY() + ROW_H;
@@ -1176,6 +1186,22 @@ public class CompositeEditScreen extends Screen {
 			addRenderableWidget(new DecimalField(this.font, wx, wy + p3dParamY(4), pw, FIELD_H, 0, 10, 0.01,
 				L10n.tr("anima.ui.prop.speed"), param(selectedClip, "speed", 0), v -> setParam("speed", v)));
 			addRenderableWidget(ThemeButton.of(wx, wy + p3dParamY(5), pw, FIELD_H, Component.literal(L10n.tr("anima.ui.button.import_command_short")), b -> importParticleCommand()));
+		}
+		if (isImageSelected()) {
+			// 图片剪辑：图片名 / 选择图片 / 图片缩放（动画时长仍用下方通用的时长字段）
+			SearchField imageField = new SearchField(this.font, wx, wy + p3dParamY(0), pw, FIELD_H,
+				L10n.tr("anima.ui.prop.image"), s -> setParamString("image", s));
+			imageField.setValue(imageName(selectedClip));
+			addRenderableWidget(imageField);
+			addRenderableWidget(ThemeButton.of(wx, wy + p3dParamY(1), pw, FIELD_H,
+				Component.literal(L10n.tr("anima.ui.button.pick_image")), b -> AnimaApi.pickWorldImage(name -> {
+					if (name != null && selectedClip != null && isImageSelected()) {
+						setParamString("image", name);
+						init();
+					}
+				})));
+			addRenderableWidget(new DecimalField(this.font, wx, wy + p3dParamY(2), pw, FIELD_H, 0.01, 20, 0.05,
+				L10n.tr("anima.ui.prop.image_scale"), param(selectedClip, "scale", 1.0), v -> setImageScale(v)));
 		}
 		if (isParticleGroup()) {
 			if (hasGroupChild()) {
@@ -1465,6 +1491,50 @@ public class CompositeEditScreen extends Screen {
 		replaceClip(old, updated);
 		if (selectedClip == old) {
 			selectedClip = updated;
+		}
+	}
+
+	/** 更新所选图片剪辑 params 中的某个字符串键（保留其他键）。 */
+	private void setParamString(String key, String value) {
+		if (selectedClip == null || !isImageSelected()) {
+			return;
+		}
+		CompositeClip old = selectedClip;
+		JsonObject o = clipParams(old);
+		o.addProperty(key, value == null ? "" : value);
+		CompositeClip updated = old.withParams(o.toString());
+		replaceClip(old, updated);
+		if (selectedClip == old) {
+			selectedClip = updated;
+		}
+	}
+
+	/** 更新所选图片剪辑的缩放（params.scale）。 */
+	private void setImageScale(double value) {
+		if (selectedClip == null || !isImageSelected()) {
+			return;
+		}
+		CompositeClip old = selectedClip;
+		JsonObject o = clipParams(old);
+		o.addProperty("scale", value);
+		CompositeClip updated = old.withParams(o.toString());
+		replaceClip(old, updated);
+		if (selectedClip == old) {
+			selectedClip = updated;
+		}
+	}
+
+	/** 图片剪辑 params.image 中的图片名（没有则为空串）。 */
+	private static String imageName(CompositeClip c) {
+		if (c == null || c.params() == null || c.params().isBlank()) {
+			return "";
+		}
+		try {
+			JsonObject o = JsonParser.parseString(c.params()).getAsJsonObject();
+			JsonElement e = o.get("image");
+			return e == null || e.isJsonNull() ? "" : e.getAsString();
+		} catch (RuntimeException e) {
+			return "";
 		}
 	}
 
@@ -3767,6 +3837,34 @@ public class CompositeEditScreen extends Screen {
 			scale, m.tx, m.ty, m.sx, glyphs, 1f);
 	}
 
+	/** 图片剪辑在 1 倍缩放时的世界尺寸：1 像素 = 这么多方块（与打击特效一致）。 */
+	private static final float IMAGE_WORLD_SCALE = 0.025f;
+
+	/** 在 3D 预览中绘制当前活跃的「图片」剪辑（纹理由宿主模组的图片源解析）。 */
+	private void renderWorldImages(MultiBufferSource buffers, Camera camera) {
+		Minecraft mc = Minecraft.getInstance();
+		if (!worldText3DEnabled || !worldPreviewActive || mc.level == null) {
+			return;
+		}
+		for (CompositeClip c : allClips()) {
+			if (!"image".equals(c.effect())) {
+				continue;
+			}
+			float localMs = (playTimeMs - c.startMs()) * c.speed();
+			if (localMs < 0 || localMs > c.durationMs()) {
+				continue;
+			}
+			AnimaApi.WorldImage img = AnimaApi.resolveWorldImage(imageName(c));
+			if (img == null) {
+				continue;
+			}
+			img.tick();
+			float scale = (float) Math.max(0.01, param(c, "scale", 1.0));
+			AnimaApi.drawWorldImage3D(buffers, camera, img.texture(), objectX(), objectY(), objectZ(),
+				img.width(), img.height(), IMAGE_WORLD_SCALE * scale, 0xFFFFFFFF, 1f);
+		}
+	}
+
 	/** 缩放 = 1 时，预览文本中 1 个 GUI 像素 = 这么多方块。 */
 	private static final float TEXT_WORLD_SCALE = 0.018f;
 
@@ -3785,6 +3883,7 @@ public class CompositeEditScreen extends Screen {
 		CompositeEditScreen screen = activeOverlay;
 		if (screen != null) {
 			screen.renderWorldText3D(buffers, camera);
+			screen.renderWorldImages(buffers, camera);
 		}
 	}
 
@@ -4192,7 +4291,7 @@ public class CompositeEditScreen extends Screen {
 		RenderModifier.Builder b = RenderModifier.builder();
 		for (CompositeClip c : allClips()) {
 			float localMs = (playTimeMs - c.startMs()) * c.speed();
-			if (localMs < 0 || localMs > c.durationMs() || c.effect().startsWith("particle_")) {
+			if (localMs < 0 || localMs > c.durationMs() || c.effect().startsWith("particle_") || "image".equals(c.effect())) {
 				continue;
 			}
 			IAnimationEffect ef = effectFor(c.effect());
@@ -4404,8 +4503,8 @@ public class CompositeEditScreen extends Screen {
 			if (localMs < 0 || localMs > c.durationMs()) {
 				continue;
 			}
-			if (c.effect().startsWith("particle_")) {
-				continue; // 粒子由世界里的 3D 路径发射，不参与文本修饰
+			if (c.effect().startsWith("particle_") || "image".equals(c.effect())) {
+				continue; // 粒子与图片由世界里的 3D 路径绘制，不参与文本修饰
 			}
 			IAnimationEffect ef = effectFor(c.effect());
 			if (ef != null) {
@@ -4535,6 +4634,10 @@ public class CompositeEditScreen extends Screen {
 							drawSmallLabel(g, labels[k], lx, p3dParamY(k) - 6, GuiTheme.SUBTEXT);
 						}
 					}
+				}
+				if (isImageSelected()) {
+					drawSmallLabel(g, L10n.tr("anima.ui.prop.image"), lx, p3dParamY(0) - 6, GuiTheme.SUBTEXT);
+					drawSmallLabel(g, L10n.tr("anima.ui.prop.image_scale"), lx, p3dParamY(2) - 6, GuiTheme.SUBTEXT);
 				}
 				drawSmallLabel(g, L10n.tr("anima.ui.prop.duration"), lx, durY() - 6, GuiTheme.SUBTEXT);
 			}
