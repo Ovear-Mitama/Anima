@@ -39,7 +39,7 @@ public final class EditorKeybinds {
 		if (OPEN_EDITOR.consumeClick()) {
 			Minecraft mc = Minecraft.getInstance();
 			if (mc.screen == null) {
-				mc.setScreen(new CompositeEditScreen(null, mc.level != null));
+				mc.setScreen(new AnimationChooserScreen(null, anima.api.AnimaApi.animationSources()));
 			}
 		}
 	}

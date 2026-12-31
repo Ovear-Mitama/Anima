@@ -33,8 +33,7 @@ public final class CharClips {
 	/** 该名字是否是逐字剪辑（打字入场/出场、下落、飘入）。 */
 	public static boolean isCharClip(String key) {
 		return switch (key) {
-			case "typewriter_in", "typewriter_out", "char_fall_in", "char_fall_random_in", "char_drift_in",
-				"char_glow_grow" -> true;
+			case "typewriter_in", "typewriter_out", "char_fall_in", "char_fall_random_in", "char_drift_in" -> true;
 			default -> false;
 		};
 	}
@@ -152,12 +151,6 @@ public final class CharClips {
 					c.dx += 4f * ease;
 					c.rot += -0.10f * ease;
 					c.alpha *= started ? clamp01(1f - t) : 1f;
-				}
-				case "char_glow_grow" -> {
-					// 逐字生辉：轮到的字由暗变亮，同时微微鼓胀一下再收回；
-					// t=1 时 alpha 与 scale 都精确回到 1，剪辑结束时不会有跳变。
-					c.alpha *= 0.30f + 0.70f * ease;
-					c.scale *= 1f + 0.14f * (float) Math.sin(Math.PI * t);
 				}
 				default -> {
 				}

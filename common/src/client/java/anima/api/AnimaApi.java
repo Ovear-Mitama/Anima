@@ -539,6 +539,22 @@ public final class AnimaApi {
 		mc.setScreen(new CompositeEditScreen(parent, mc.level != null, modName, animations, initialIndex));
 	}
 
+	/** 可编辑动画的注册来源（一个模组一项）：按键入口与顶部「切换 mod」用它列出可选项。 */
+	public record ModAnimationSource(String id, String name, Supplier<List<ModAnimation>> animations) {
+	}
+
+	private static final List<ModAnimationSource> ANIMATION_SOURCES = new java.util.ArrayList<>();
+
+	/** 注册可编辑动画来源（同 id 覆盖旧值）。 */
+	public static void registerAnimationSource(ModAnimationSource source) {
+		ANIMATION_SOURCES.removeIf(s -> s.id().equals(source.id()));
+		ANIMATION_SOURCES.add(source);
+	}
+
+	public static List<ModAnimationSource> animationSources() {
+		return List.copyOf(ANIMATION_SOURCES);
+	}
+
 	/** 文本对象属性的字段顺序：位置 X/Y/Z、缩放、透明度。 */
 	private static final String[] TEXT_PROP_KEYS = { "x", "y", "z", "scale", "alpha" };
 	private static final float[] TEXT_PROP_DEFAULTS = { 0f, 0f, 0f, 1f, 1f };
