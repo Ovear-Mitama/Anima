@@ -3418,6 +3418,14 @@ public class CompositeEditScreen extends Screen {
 		// 因此必须在此之后绘制），其边框会在下面重新绘制到顶层
 		renderCommandEditorBackground(g);
 
+		// 粒子选择器在其他窗口之后、控件之前绘制，置顶且不遮挡搜索框
+		if (selectedClip != null) {
+			g.pose().pushMatrix();
+			g.pose().translate(propDx, propDy);
+			renderParticlePicker(g);
+			g.pose().popMatrix();
+		}
+
 		// 控件在 init() 中按相同的窗口偏移定位，因此它们能对齐
 		super.extractRenderState(g, lmx, lmy, partialTick);
 
@@ -3426,13 +3434,6 @@ public class CompositeEditScreen extends Screen {
 		// 弹窗边框/标题绘制在最上层
 		renderCommandEditor(g);
 
-		// 粒子选择器置顶绘制（不受属性面板裁剪）
-		if (selectedClip != null) {
-			g.pose().pushMatrix();
-			g.pose().translate(propDx, propDy);
-			renderParticlePicker(g);
-			g.pose().popMatrix();
-		}
 		renderTopMenu(g, mouseX, mouseY);
 
 		// 临时状态行（保存/导入粒子组）
