@@ -131,7 +131,7 @@ public class CompositeEditScreen extends Screen {
 				cur = p.category();
 				rows.add(cur);
 			}
-			if (!collapsedCats.contains(cur)) {
+			if (!query.isEmpty() || !collapsedCats.contains(cur)) {
 				rows.add(p);
 			}
 		}
