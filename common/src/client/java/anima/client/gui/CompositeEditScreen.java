@@ -80,6 +80,7 @@ public class CompositeEditScreen extends Screen {
 			new EffectPreset("char_drift_in", L10n.tr("anima.ui.effect.drift_in"), 1000, L10n.tr("anima.ui.cat.enter")),
 			new EffectPreset("fade_out", L10n.tr("anima.ui.effect.fade_out"), 1000, L10n.tr("anima.ui.cat.exit")),
 			new EffectPreset("typewriter_out", L10n.tr("anima.ui.effect.typewriter_out"), 1000, L10n.tr("anima.ui.cat.exit")),
+			new EffectPreset("char_glow_grow", L10n.tr("anima.ui.effect.glow_grow"), 1000, L10n.tr("anima.ui.cat.general")),
 			new EffectPreset("particle_add", "+", 1000, L10n.tr("anima.ui.cat.particle")),
 			new EffectPreset("image", L10n.tr("anima.ui.effect.image"), 1000, L10n.tr("anima.ui.cat.image")));
 	}
@@ -149,7 +150,7 @@ public class CompositeEditScreen extends Screen {
 	 *  false = 无论距离多远，文字都保持恒定的视觉大小。 */
 	private boolean textDistanceScale = false;
 	/** 显示坐标系：世界里的三轴 gizmo 是否可见（默认关，需要拖轴时再打开）。 */
-	private boolean showGizmo = false;
+	private boolean showGizmo = true;
 
 	private double zoom = 1.0;            // 时间线缩放
 	private float viewOffsetMs;           // 时间线水平平移（左边缘对应的世界毫秒）
@@ -1475,7 +1476,7 @@ public class CompositeEditScreen extends Screen {
 
 	/** 更新所选动画条 JSON params 中的某个键，保留其他键。 */
 	private void setParam(String key, double value) {
-		if (selectedClip == null || !isParticleSelected()) {
+		if (selectedClip == null || !(isParticleSelected() || isImageSelected())) {
 			return;
 		}
 		CompositeClip old = selectedClip;
@@ -1501,7 +1502,15 @@ public class CompositeEditScreen extends Screen {
 		}
 		CompositeClip old = selectedClip;
 		JsonObject o = clipParams(old);
-		o.addProperty(key, value == null ? "" : value);
+		String nv = value == null ? "" : value;
+		JsonElement cur = o.get(key);
+		String cv = cur == null || cur.isJsonNull() ? "" : cur.getAsString();
+		if (cv.equals(nv)) {
+			// 值没变就不写回：EditBox 的响应器会在初始化时回调一次，
+			// 若无条件 withParams 生成新记录，会替换掉仍持有旧引用的 movingClip，导致拖拽中断。
+			return;
+		}
+		o.addProperty(key, nv);
 		CompositeClip updated = old.withParams(o.toString());
 		replaceClip(old, updated);
 		if (selectedClip == old) {
@@ -1515,6 +1524,9 @@ public class CompositeEditScreen extends Screen {
 			return;
 		}
 		CompositeClip old = selectedClip;
+		if (Math.abs(param(old, "scale", 1.0) - value) < 1e-4) {
+			return;
+		}
 		JsonObject o = clipParams(old);
 		o.addProperty("scale", value);
 		CompositeClip updated = old.withParams(o.toString());
@@ -3235,7 +3247,7 @@ public class CompositeEditScreen extends Screen {
 		if (selectedClip == null) {
 			return LAST_PROP_ROW + 1;
 		}
-		return isParticleSelected() && !hasGroupChild() ? 3 : 0;
+		return (isParticleSelected() || isImageSelected()) && !hasGroupChild() ? 3 : 0;
 	}
 
 	// ---- 面板高度（内容驱动、设有上限）+ 滚动 -------------------------------------------------
@@ -3307,7 +3319,7 @@ public class CompositeEditScreen extends Screen {
 
 	/** 属性行 {@code i}（0..2）编辑所选粒子自身的偏移时为 true。 */
 	private boolean particleOffsetRow(int i) {
-		return i <= 2 && isParticleSelected();
+		return i <= 2 && (isParticleSelected() || isImageSelected());
 	}
 
 	/** 行 {@code i} 所编辑的粒子偏移对应的 JSON 键。 */
@@ -3486,7 +3498,7 @@ public class CompositeEditScreen extends Screen {
 				textDistanceScale = !textDistanceScale;
 				init();
 			}));
-		// 显示坐标系（世界里的三轴 gizmo）：默认关闭，需要拖轴调整位置时再打开
+		// 显示坐标系（世界里的三轴 gizmo）：默认开启
 		addGizmoToggle(wx, wy);
 	}
 
@@ -3505,7 +3517,7 @@ public class CompositeEditScreen extends Screen {
 	/** 「显示坐标系」按钮是否出现在当前选择下：文本对象，或选中了整个粒子 / 分组。
 	 *  （分组的子粒子没有自己的偏移，因此不显示。） */
 	private boolean gizmoToggleShown() {
-		return selectedClip == null || (isParticleSelected() && !hasGroupChild());
+		return selectedClip == null || ((isParticleSelected() || isImageSelected()) && !hasGroupChild());
 	}
 
 	/** 「显示坐标系」按钮的行号：文本对象排在各开关行之后；选中粒子时紧接其「移除该条」下方。 */
@@ -3860,7 +3872,10 @@ public class CompositeEditScreen extends Screen {
 			}
 			img.tick();
 			float scale = (float) Math.max(0.01, param(c, "scale", 1.0));
-			AnimaApi.drawWorldImage3D(buffers, camera, img.texture(), objectX(), objectY(), objectZ(),
+			float ix = objectX() + (float) param(c, "ox", 0);
+			float iy = objectY() + (float) param(c, "oy", 0);
+			float iz = objectZ() + (float) param(c, "oz", 0);
+			AnimaApi.drawWorldImage3D(buffers, camera, img.texture(), ix, iy, iz,
 				img.width(), img.height(), IMAGE_WORLD_SCALE * scale, 0xFFFFFFFF, 1f);
 		}
 	}
@@ -3952,7 +3967,7 @@ public class CompositeEditScreen extends Screen {
 
 	/** 坐标系有可编辑对象时为 true：文本对象，或选中的粒子动画条。 */
 	private boolean gizmoVisible() {
-		return worldPreviewActive && showGizmo && (selectedClip == null || isParticleSelected());
+		return worldPreviewActive && showGizmo && (selectedClip == null || isParticleSelected() || isImageSelected());
 	}
 
 	/** 坐标系附着点的世界坐标。文本对象使用带关键帧的 位置；
@@ -3962,7 +3977,7 @@ public class CompositeEditScreen extends Screen {
 		float x = objectX();
 		float y = objectY();
 		float z = objectZ();
-		if (selectedClip != null && isParticleSelected()) {
+		if (selectedClip != null && (isParticleSelected() || isImageSelected())) {
 			x += (float) param(selectedClip, "ox", 0);
 			y += (float) param(selectedClip, "oy", 0);
 			z += (float) param(selectedClip, "oz", 0);
