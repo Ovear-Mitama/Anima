@@ -3166,7 +3166,7 @@ public class CompositeEditScreen extends Screen {
 	}
 
 	private int animModConfigW() {
-		return animModHasConfig() ? this.font.width(L10n.tr("anima.ui.anim.mod_config")) + 6 : 0;
+		return animModHasConfig() ? this.font.width(L10n.tr("anima.ui.anim.mod_config")) + 4 : 0;
 	}
 
 	private int animWinW() {
@@ -3482,6 +3482,10 @@ public class CompositeEditScreen extends Screen {
 		// 到顶层，使浮窗永远无法遮住它。
 		worldPreviewActive = ConfigWorldLauncher.isConfigWorld();
 		renderCenter(g);
+		// 坐标系画在窗口之下：操作教程/关于等窗口显示在坐标轴上层
+		if (worldPreviewActive) {
+			drawGizmo(g); // 原点标记 + 选中对象的可拖拽三轴
+		}
 
 		if (showPalette) {
 			g.pose().pushMatrix();
@@ -3537,10 +3541,6 @@ public class CompositeEditScreen extends Screen {
 			g.text(this.font, notice, 6, 6, GuiTheme.DE_GREEN);
 		}
 
-		// 投影出来的坐标系画在最上层，任何窗口都盖不住它
-		if (worldPreviewActive) {
-			drawGizmo(g); // 原点标记 + 选中对象的可拖拽三轴
-		}
 	}
 
 	/** 浮窗编辑器打开时为 true（用于避免重复绘制坐标系）。 */
