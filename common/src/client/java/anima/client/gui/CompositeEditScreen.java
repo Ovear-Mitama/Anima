@@ -117,6 +117,7 @@ public class CompositeEditScreen extends Screen {
 	private boolean showPalette = true, showProp = true, showTimeline = true, showAnimBar = true;
 	private int topMenuOpen;
 	private boolean showHelp, showAbout;
+	private int helpScroll;
 
 	/** 可见的面板行：分组标题始终显示，条目仅在其分类展开时显示。 */
 	private List<Object> rows() {
@@ -191,6 +192,7 @@ public class CompositeEditScreen extends Screen {
 	private boolean seekDrag;   // 在时间线上按住左键拖动定位（视图跟随）
 	private CompositeClip ctxClip;        // 右键菜单所指的动画条（null = 已关闭）
 	private int ctxX, ctxY;               // 右键菜单打开的位置
+	private long ctxOpenNanos = 0L;
 	private int ctxChild = -1;            // 右键点击子行时的子粒子下标
 	/** 展开的分组动画条中选中的子粒子（-1 = 分组本身）。 */
 	private int selectedChild = -1;
@@ -285,7 +287,7 @@ public class CompositeEditScreen extends Screen {
 	// 各窗口的偏移量（相互独立的浮窗：1=面板，2=属性，3=时间线）
 	// 时间线初始略微上移（-12），而不是紧贴底边
 	private int palDx, palDy, propDx, propDy, tlDx0;
-	private int tlDy0 = -12;
+	private int tlDy0 = 0;
 	private int dragWin;             // 正在拖动的窗口（0 = 无）
 	private int winGrabX, winGrabY;
 
@@ -2015,16 +2017,16 @@ public class CompositeEditScreen extends Screen {
 
 	// ------------------------------------------------------------------ 右键上下文菜单（竖排下拉）
 
-	private static final int CTX_ROW_H = 13;
+	private static final int CTX_ROW_H = 10;
 
 	private int ctxW() {
 		int w = 0;
 		for (int i = 0; i < ctxRows(); i++) {
 			w = Math.max(w, (int) Math.ceil(this.font.width(ctxRowLabel(i)) * 0.75f));
 		}
-		return w + 14;
+		return w + 6;
 	}
-	private static final int CTX_PAD_TOP = 2; // 使强调线与第一行的高亮保持分离
+	private static final int CTX_PAD_TOP = 1; // 强调线与第一行高亮之间留 1px
 
 	/**
 	 * 打开右键菜单并把位置夹在屏幕内（和 Windows 右键一样）：默认贴着光标，靠近右/下边界时
@@ -2055,6 +2057,7 @@ public class CompositeEditScreen extends Screen {
 		sy = Math.max(2, sy);
 		ctxX = sx - tlDx0;
 		ctxY = sy - tlDy0;
+		ctxOpenNanos = System.nanoTime();
 	}
 
 	/** 时间窗局部坐标下位于菜单行上的行号，否则 -1（绘制与点击共用）。 */
@@ -2082,7 +2085,7 @@ public class CompositeEditScreen extends Screen {
 	}
 
 	private int ctxMenuH() {
-		return ctxRows() * CTX_ROW_H + CTX_PAD_TOP + 2;
+		return ctxRows() * CTX_ROW_H + CTX_PAD_TOP + 1;
 	}
 	private String ctxRowLabel(int row) {
 		if (ctxChild >= 0) {
@@ -2161,6 +2164,10 @@ public class CompositeEditScreen extends Screen {
 		// 将原始（屏幕）鼠标位置转换为时间窗局部坐标，使悬停
 		// 高亮与点击会执行的行精确对齐
 		int hovRow = ctxRowAt((int) (mouseX - tlDx0), (int) (mouseY - tlDy0));
+		float pop = Math.min(1f, Math.max(0f, (System.nanoTime() - ctxOpenNanos) / 140000000f));
+		pop = 1f - (1f - pop) * (1f - pop);
+		g.pose().pushMatrix();
+		g.pose().translate(0f, (1f - pop) * 5f);
 		g.fill(mx, my, mx + ctxW(), my + ctxMenuH(), 0xE6121418);
 		g.fill(mx, my, mx + ctxW(), my + 1, GuiTheme.ACCENT);
 		for (int i = 0; i < rows; i++) {
@@ -2169,9 +2176,10 @@ public class CompositeEditScreen extends Screen {
 				g.fill(mx + 1, ry, mx + ctxW() - 1, ry + CTX_ROW_H, GuiTheme.PANEL_HOVER);
 			}
 			// 紧凑（0.75×）标题，使整个菜单保持小巧
-			drawSmallLabel(g, ctxRowLabel(i), mx + 4, ry + (CTX_ROW_H - 6) / 2,
+			drawSmallLabel(g, ctxRowLabel(i), mx + 3, ry + (CTX_ROW_H - 6) / 2,
 				i == hovRow ? GuiTheme.WARN : GuiTheme.TEXT);
 		}
+		g.pose().popMatrix();
 	}
 
 	// ------------------------------------------------------------------ 输入
@@ -2871,6 +2879,10 @@ public class CompositeEditScreen extends Screen {
 		mouseY -= oy;
 		double rawX = mouseX;
 		double rawY = mouseY;
+		if (showHelp || showAbout) {
+			helpScroll = Math.max(0, helpScroll - (int) Math.signum(verticalAmount) * 12);
+			return true;
+		}
 		// 粒子选择器：滚轮滚动过滤后的列表
 		if (particleListOpen) {
 			int px = (int) (rawX - propDx);
@@ -2942,9 +2954,13 @@ public class CompositeEditScreen extends Screen {
 		if (worldPreviewActive && handleMovementKey(event, true)) {
 			return true; // 在世界内编辑时 WASD / 跳跃 / 潜行 驱动观察者
 		}
-		// 播放 / 暂停按键（默认未指定，可在「按键控制」里绑定）；正在输入时不触发
-		if (!isTextFieldFocused() && EditorKeybinds.PLAY_PAUSE.matches(event)) {
+		// 播放 / 暂停按键；正在输入时不触发
+		if (!isTextFieldFocused() && (keyCode == GLFW.GLFW_KEY_T || EditorKeybinds.PLAY_PAUSE.matches(event))) {
 			playing = !playing;
+			return true;
+		}
+		if (!isTextFieldFocused() && keyCode == GLFW.GLFW_KEY_R) {
+			playTimeMs = 0;
 			return true;
 		}
 		if (keyCode == 32 && !worldPreviewActive && !isTextFieldFocused()) { // 空格 → 播放/暂停（输入时绝不触发）
@@ -3140,6 +3156,19 @@ public class CompositeEditScreen extends Screen {
 		return paletteY0() - HANDLE_H;
 	}
 
+	private boolean animModHasConfig() {
+		for (AnimaApi.ModAnimationSource s : AnimaApi.animationSources()) {
+			if (s.name().equals(animModName) && s.configScreen() != null) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private int animModConfigW() {
+		return animModHasConfig() ? this.font.width(L10n.tr("anima.ui.anim.mod_config")) + 6 : 0;
+	}
+
 	private int animWinW() {
 		int w = 2 + this.font.width(animModName == null ? "" : animModName) + 4;
 		if (animations != null) {
@@ -3147,7 +3176,7 @@ public class CompositeEditScreen extends Screen {
 				w += this.font.width(a.name()) + 4;
 			}
 		}
-		return w;
+		return w + animModConfigW();
 	}
 
 	private void renderAnimationWindow(GuiGraphicsExtractor g, int mx, int my) {
@@ -3173,6 +3202,15 @@ public class CompositeEditScreen extends Screen {
 			g.text(this.font, name, cx + 2, y + 1, sel ? 0xFFFFFFFF : GuiTheme.TEXT, false);
 			cx += tw + 4;
 		}
+		if (animModHasConfig()) {
+			String cfg = L10n.tr("anima.ui.anim.mod_config");
+			int cw = this.font.width(cfg);
+			boolean hov = mx >= cx && mx < cx + cw + 4 && my >= y && my <= y + ANIM_ROW_H;
+			if (hov) {
+				g.fill(cx, y + 1, cx + cw + 4, y + ANIM_ROW_H, GuiTheme.PANEL_HOVER);
+			}
+			g.text(this.font, cfg, cx + 2, y + 1, hov ? GuiTheme.WARN : GuiTheme.TEXT, false);
+		}
 	}
 
 	private boolean clickAnimationWindow(double mx, double my) {
@@ -3193,7 +3231,32 @@ public class CompositeEditScreen extends Screen {
 			}
 			cx += tw + 4;
 		}
+		if (animModHasConfig()) {
+			int cw = this.font.width(L10n.tr("anima.ui.anim.mod_config"));
+			if (mx >= cx && mx < cx + cw + 4) {
+				openModConfig();
+				return true;
+			}
+		}
 		return true;
+	}
+
+	private void openModConfig() {
+		for (AnimaApi.ModAnimationSource s : AnimaApi.animationSources()) {
+			if (!s.name().equals(animModName) || s.configScreen() == null) {
+				continue;
+			}
+			Screen target = s.configScreen().apply(this);
+			if (target == null) {
+				return;
+			}
+			if (!clipsHandedBack && onSave != null) {
+				clipsHandedBack = true;
+				onSave.accept(new ClipEditorResult(dumpClips(), dumpTextProps()));
+			}
+			Minecraft.getInstance().setScreen(target);
+			return;
+		}
 	}
 
 	private void switchAnimation(int i) {
@@ -3271,6 +3334,7 @@ public class CompositeEditScreen extends Screen {
 		if (showHelp || showAbout) {
 			showHelp = false;
 			showAbout = false;
+			helpScroll = 0;
 			return true;
 		}
 		int[] xs = topMenuX();
@@ -3296,10 +3360,12 @@ public class CompositeEditScreen extends Screen {
 			case 2 -> {
 				topMenuOpen = 0;
 				showHelp = true;
+				helpScroll = 0;
 			}
 			case 3 -> {
 				topMenuOpen = 0;
 				showAbout = true;
+				helpScroll = 0;
 			}
 			default -> { }
 		}
@@ -3337,15 +3403,45 @@ public class CompositeEditScreen extends Screen {
 			String title = L10n.tr(showHelp ? "anima.ui.help.title" : "anima.ui.about.title");
 			String body = L10n.tr(showHelp ? "anima.ui.help.body" : "anima.ui.about.body");
 			String[] lines = body.split("\n");
-			int w = Math.min(pw - 20, Math.max(this.font.width(title), this.font.width(body)) + 20);
-			int h = 22 + lines.length * 11;
+			int maxW = 0;
+			int contentH = 0;
+			for (String s : lines) {
+				boolean head = s.startsWith("# ");
+				String t = head ? s.substring(2) : s;
+				maxW = Math.max(maxW, head ? Math.round(this.font.width(t) * 1.15f) : this.font.width(t));
+				contentH += head ? 15 : 11;
+			}
+			int w = Math.min(pw - 20, Math.max(this.font.width(title), maxW) + 20);
+			int viewH = Math.min(ph - 44, contentH);
+			int h = 24 + viewH;
 			int x = (pw - w) / 2;
 			int y = (ph - h) / 2;
 			g.fill(x, y, x + w, y + h, 0xE8121418);
 			g.fill(x, y, x + w, y + 1, GuiTheme.ACCENT);
 			g.text(this.font, title, x + 8, y + 6, GuiTheme.TEXT);
-			for (int i = 0; i < lines.length; i++) {
-				g.text(this.font, lines[i], x + 8, y + 18 + i * 11, GuiTheme.SUBTEXT);
+			int maxScroll = Math.max(0, contentH - viewH);
+			helpScroll = Math.max(0, Math.min(maxScroll, helpScroll));
+			g.enableScissor(x + 1, y + 18, x + w - 1, y + h - 1);
+			int ly = y + 20 - helpScroll;
+			for (String s : lines) {
+				if (s.startsWith("# ")) {
+					g.pose().pushMatrix();
+					g.pose().translate(x + 8, ly);
+					g.pose().scale(1.15f, 1.15f);
+					g.text(this.font, s.substring(2), 0, 0, GuiTheme.TEXT, false);
+					g.pose().popMatrix();
+					ly += 15;
+				} else {
+					g.text(this.font, s, x + 8, ly, GuiTheme.SUBTEXT);
+					ly += 11;
+				}
+			}
+			g.disableScissor();
+			if (maxScroll > 0) {
+				int barH = Math.max(12, viewH * viewH / contentH);
+				int barY = y + 19 + (viewH - barH) * helpScroll / maxScroll;
+				g.fill(x + w - 4, y + 19, x + w - 2, y + h - 1, 0x40FFFFFF);
+				g.fill(x + w - 4, barY, x + w - 2, barY + barH, GuiTheme.ACCENT);
 			}
 		}
 	}

@@ -1,10 +1,11 @@
 {
 	"anima.pack.title": "Anima",
+	"anima.ui.anim.mod_config": "mod配置",
 	"anima.ui.about.body": "Anima — 文字与贴图关键帧动画库\n作者：mitama",
 	"anima.ui.about.title": "关于 Anima",
 	"anima.ui.chooser.empty": "没有模组注册可编辑的动画",
 	"anima.ui.chooser.title": "选择要编辑的动画",
-	"anima.ui.help.body": "左键拖动剪辑：移动；拖动边缘：改时长\n右键剪辑：复制 / 删除 / 创建粒子组\n滚轮滚动列表；Ctrl+滚轮缩放时间线\n空格播放 / 暂停；顶部「窗体」可开关各窗口",
+	"anima.ui.help.body": "# 时间轴\n左键拖动对象：移动对象在时间线上的位置\n拖动对象边缘：修改对象时长\n右键对象显示更多：复制/删除/创建粒子组\n滚轮滚动：滚动时间轴列表\nCtrl+滚轮：缩放时间轴\n按住滚轮移动：拖动时间轴\n# 世界内界面\n左键拖动：移动视角\n右键拖动：平移摄像头位置\n# 属性窗口\n左键拖动输入框：修改数值\n# 按键\nWASD 移动\n空格 上升\nShift 下降\nT 播放\nR 重头",
 	"anima.ui.help.title": "操作教程",
 	"anima.ui.menu.about": "关于",
 	"anima.ui.menu.switch_mod": "切换mod",

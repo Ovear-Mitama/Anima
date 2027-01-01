@@ -1,10 +1,11 @@
 {
 	"anima.pack.title": "Anima",
+	"anima.ui.anim.mod_config": "Mod Config",
 	"anima.ui.about.body": "Anima — client-side keyframe animation library for text and images\nby mitama",
 	"anima.ui.about.title": "About Anima",
 	"anima.ui.chooser.empty": "No mod has registered editable animations",
 	"anima.ui.chooser.title": "Choose an animation to edit",
-	"anima.ui.help.body": "Drag a clip: move; drag its edges: resize\nRight-click a clip: copy / delete / create group\nWheel: scroll; Ctrl+Wheel: zoom timeline\nSpace: play / pause; top \"Windows\" toggles panels",
+	"anima.ui.help.body": "# Timeline\nLeft-drag object: move its position on the timeline\nDrag object edge: change its duration\nRight-click object for more: copy / delete / create particle group\nWheel: scroll the timeline list\nCtrl+Wheel: zoom the timeline\nHold middle mouse and drag: pan the timeline\n# In-world view\nLeft-drag: move the view\nRight-drag: pan the camera\n# Property window\nLeft-drag input field: change the value\n# Keys\nWASD: move\nSpace: up\nShift: down\nT: play\nR: restart",
 	"anima.ui.help.title": "Tutorial",
 	"anima.ui.menu.about": "About",
 	"anima.ui.menu.switch_mod": "Switch Mod",

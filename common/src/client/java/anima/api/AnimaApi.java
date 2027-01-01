@@ -540,7 +540,8 @@ public final class AnimaApi {
 	}
 
 	/** 可编辑动画的注册来源（一个模组一项）：按键入口与顶部「切换 mod」用它列出可选项。 */
-	public record ModAnimationSource(String id, String name, Supplier<List<ModAnimation>> animations) {
+	public record ModAnimationSource(String id, String name, Supplier<List<ModAnimation>> animations,
+			java.util.function.Function<Screen, Screen> configScreen) {
 	}
 
 	private static final List<ModAnimationSource> ANIMATION_SOURCES = new java.util.ArrayList<>();
