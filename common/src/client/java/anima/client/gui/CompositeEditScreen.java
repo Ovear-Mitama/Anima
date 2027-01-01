@@ -15,6 +15,7 @@ import com.google.gson.JsonParser;
 import org.lwjgl.glfw.GLFW;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.platform.cursor.CursorTypes;
 
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -80,6 +81,7 @@ public class CompositeEditScreen extends Screen {
 			new EffectPreset("char_fall_in", L10n.tr("anima.ui.effect.fall_in"), 1000, L10n.tr("anima.ui.cat.enter")),
 			new EffectPreset("char_fall_random_in", L10n.tr("anima.ui.effect.fall_random_in"), 1000, L10n.tr("anima.ui.cat.enter")),
 			new EffectPreset("char_drift_in", L10n.tr("anima.ui.effect.drift_in"), 1000, L10n.tr("anima.ui.cat.enter")),
+			new EffectPreset("char_float_up_in", L10n.tr("anima.ui.effect.float_up_in"), 1000, L10n.tr("anima.ui.cat.enter")),
 			new EffectPreset("fade_out", L10n.tr("anima.ui.effect.fade_out"), 1000, L10n.tr("anima.ui.cat.exit")),
 			new EffectPreset("typewriter_out", L10n.tr("anima.ui.effect.typewriter_out"), 1000, L10n.tr("anima.ui.cat.exit")),
 			new EffectPreset("particle_add", "+", 1000, L10n.tr("anima.ui.cat.particle")),
@@ -94,6 +96,7 @@ public class CompositeEditScreen extends Screen {
 	private final List<List<CompositeClip>> lanes = new ArrayList<>();
 	private final RandomSource random = RandomSource.create();
 	private final Set<String> collapsedCats = new HashSet<>(); // 面板中隐藏的分类
+	private boolean catsSeeded = false; // 首次 init 时把所有分类设为收起
 
 	/** 由外部调用方传入的动画条（只加载一次，见 {@link #loadInitialClips}）、
 	 *  随其一并传入的文本对象属性，以及编辑器关闭时同时接收这两者的回调
@@ -424,6 +427,20 @@ public class CompositeEditScreen extends Screen {
 		// （见 refreshTimelineLen），窗口通过左侧按钮列拖动。
 		loadInitialTextProps();
 		loadInitialClips();
+		if (carrySelection >= 0) {
+			List<CompositeClip> all = allClips();
+			if (carrySelection < all.size()) {
+				selectedClip = all.get(carrySelection);
+			}
+			carrySelection = -1;
+		}
+		if (!catsSeeded) {
+			catsSeeded = true;
+			for (EffectPreset p : palette()) {
+				collapsedCats.add(p.category());
+			}
+			collapsedCats.add(savedGroupCat());
+		}
 		refreshTimelineLen();
 
 		// 时间线的左列就是它的移动手柄（没有标题栏）：三个
@@ -1133,7 +1150,12 @@ public class CompositeEditScreen extends Screen {
 	private int speedY() { return nameY() + (selectedClip != null && !hasGroupChild() ? ROW_H : 0); }
 	private int particleY() { return hasGroupChild() ? nameY() : speedY() + ROW_H; }
 	/** 粒子参数字段的行 Y 坐标（0 = 粒子/注册表行下方的第一行）。 */
-	private int p3dParamY(int k) { return particleY() + ROW_H + k * ROW_H; }
+	private int p3dParamY(int k) {
+		if (isImageSelected() && !hasGroupChild()) {
+			return speedY() + ROW_H + k * ROW_H; // 图片剪辑没有粒子参数行，紧跟「速度」之后
+		}
+		return particleY() + ROW_H + k * ROW_H;
+	}
 	/** 入场/出场动画条没有速度行 —— 只有动画时长。 */
 	private boolean hideSpeed() { return selectedClip != null && isPinned(selectedClip); }
 	/** 选中的是所选分组中的某个子粒子时为 true（显示其自身的行）。 */
@@ -1387,7 +1409,7 @@ public class CompositeEditScreen extends Screen {
 	/** 字符级入场动画时为 true（它们始终从 0 ms 开始）。 */
 	private static boolean isCharEntry(String effect) {
 		return switch (effect) {
-			case "typewriter_in", "char_fall_in", "char_fall_random_in", "char_drift_in" -> true;
+			case "typewriter_in", "char_fall_in", "char_fall_random_in", "char_drift_in", "char_float_up_in" -> true;
 			default -> false;
 		};
 	}
@@ -1812,28 +1834,50 @@ public class CompositeEditScreen extends Screen {
 			showNotice(L10n.tr("anima.ui.cmd.placeholder"));
 			return;
 		}
-		String[] t = raw.trim().replace('/', ' ').trim().split("\\s+");
-		int i = 0;
-		if (i < t.length && "particle".equalsIgnoreCase(t[i])) {
-			i++;
+		String cmd = raw.trim();
+		while (cmd.startsWith("/")) {
+			cmd = cmd.substring(1).trim();
 		}
-		if (i >= t.length) {
+		List<String> tokens = splitCommandTokens(cmd);
+		int pi = -1;
+		for (int k = 0; k < tokens.size(); k++) {
+			if ("particle".equalsIgnoreCase(tokens.get(k))) {
+				pi = k;
+			}
+		}
+		if (pi >= 0) {
+			tokens = tokens.subList(pi + 1, tokens.size());
+		}
+		if (tokens.isEmpty()) {
 			showNotice(L10n.tr("anima.ui.error.cmd_missing_name"));
 			return;
 		}
-		String id = t[i++];
-		if (i + 7 > t.length) {
-			showNotice(L10n.tr("anima.ui.error.cmd_missing_fields"));
-			return;
-		}
-		i += 3; // x y z（忽略 —— 由该动画条自身的偏移决定发射器位置）
-		double dx = num(t[i++]);
-		double dy = num(t[i++]);
-		double dz = num(t[i++]);
-		double speed = num(t[i++]);
-		int count = Math.max(0, (int) Math.round(num(t[i])));
+		String id = tokens.get(0);
 		if (!id.contains(":")) {
 			id = "minecraft:" + id;
+		}
+		// 与 /particle 一致：pos / delta / speed / count 都可以省略，末尾可跟 force|normal 与 viewers
+		int a = 1;
+		double dx = 0;
+		double dy = 0;
+		double dz = 0;
+		double speed = 0;
+		int count = 1;
+		if (tokens.size() - a >= 3) {
+			a += 3; // x y z（忽略 —— 由该动画条自身的偏移决定发射器位置）
+		}
+		if (tokens.size() - a >= 3) {
+			dx = num(tokens.get(a));
+			dy = num(tokens.get(a + 1));
+			dz = num(tokens.get(a + 2));
+			a += 3;
+		}
+		if (a < tokens.size()) {
+			speed = num(tokens.get(a));
+			a++;
+		}
+		if (a < tokens.size()) {
+			count = Math.max(0, (int) Math.round(num(tokens.get(a))));
 		}
 		if (WorldParticles.optionsOf(id) == null) {
 			showNotice(L10n.tr("anima.ui.error.unknown_particle") + id + L10n.tr("anima.ui.suffix.written_by_name"));
@@ -1877,6 +1921,33 @@ public class CompositeEditScreen extends Screen {
 			}
 		}
 		showNotice(L10n.tr("anima.ui.notice.imported_particle") + id + " ×" + count);
+	}
+
+	/** 按空白拆分指令 token；{@code {...}} / {@code [...]} 与引号内的内容视为同一个 token（SNBT 可含空格）。 */
+	private static List<String> splitCommandTokens(String text) {
+		List<String> out = new ArrayList<>();
+		StringBuilder cur = new StringBuilder();
+		int depth = 0;
+		boolean quoted = false;
+		for (int i = 0; i < text.length(); i++) {
+			char ch = text.charAt(i);
+			if (ch == '"' || ch == '\'') {
+				quoted = !quoted;
+			} else if (!quoted) {
+				if (ch == '{' || ch == '[') depth++;
+				else if (ch == '}' || ch == ']') depth = Math.max(0, depth - 1);
+			}
+			if (!quoted && depth == 0 && Character.isWhitespace(ch)) {
+				if (cur.length() > 0) {
+					out.add(cur.toString());
+					cur.setLength(0);
+				}
+			} else {
+				cur.append(ch);
+			}
+		}
+		if (cur.length() > 0) out.add(cur.toString());
+		return out;
 	}
 
 	/** 向分组动画条的 items 数组追加一个条目对象。 */
@@ -3267,8 +3338,48 @@ public class CompositeEditScreen extends Screen {
 			clipsHandedBack = true;
 			onSave.accept(new ClipEditorResult(dumpClips(), dumpTextProps()));
 		}
-		Minecraft.getInstance().setScreen(new CompositeEditScreen(parent, overlay, animModName, animations, i));
+		CompositeEditScreen next = new CompositeEditScreen(parent, overlay, animModName, animations, i);
+		next.copyEditorState(this);
+		Minecraft.getInstance().setScreen(next);
 	}
+
+	/** 切换要编辑的动画时，把窗口/滚动/缩放/播放头等编辑器状态一并带到新界面。 */
+	private void copyEditorState(CompositeEditScreen o) {
+		showPalette = o.showPalette;
+		showProp = o.showProp;
+		showTimeline = o.showTimeline;
+		showAnimBar = o.showAnimBar;
+		helpScroll = o.helpScroll;
+		paletteSearch = o.paletteSearch;
+		catsSeeded = true;
+		collapsedCats.clear();
+		collapsedCats.addAll(o.collapsedCats);
+		zoom = o.zoom;
+		viewOffsetMs = o.viewOffsetMs;
+		listScroll = o.listScroll;
+		laneScrollPx = o.laneScrollPx;
+		timelineLenOverride = o.timelineLenOverride;
+		textDistanceScale = o.textDistanceScale;
+		showGizmo = o.showGizmo;
+		playTimeMs = o.playTimeMs;
+		playing = o.playing;
+		tlWidth = o.tlWidth;
+		propScroll = o.propScroll;
+		lastPropSelectionKey = o.lastPropSelectionKey;
+		palDx = o.palDx;
+		palDy = o.palDy;
+		propDx = o.propDx;
+		propDy = o.propDy;
+		tlDx0 = o.tlDx0;
+		tlDy0 = o.tlDy0;
+		particleListOpen = o.particleListOpen;
+		particleSearch = o.particleSearch;
+		particleListScroll = o.particleListScroll;
+		List<CompositeClip> oldClips = o.allClips();
+		carrySelection = o.selectedClip == null ? -1 : oldClips.indexOf(o.selectedClip);
+	}
+
+	private int carrySelection = -1; // 切换动画后要恢复的选中的动画条下标
 
 	private static final int MENU_BAR_H = 10;
 	private static final int MENU_DROP_H = 12;
@@ -3446,6 +3557,142 @@ public class CompositeEditScreen extends Screen {
 		}
 	}
 
+	/** 根据鼠标悬停位置请求对应的光标样式（手型 / 移动 / 左右缩放）。 */
+	private void applyHoverCursor(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+		// 正在拖拽时保持对应光标
+		if (dragWin > 0 || ctrlDragged || movingClip != null) {
+			g.requestCursor(CursorTypes.RESIZE_ALL);
+			return;
+		}
+		if (resizingClip != null || childResizeClip != null || lengthDrag) {
+			g.requestCursor(CursorTypes.RESIZE_EW);
+			return;
+		}
+		if (cmdEditorOpen || showHelp || showAbout) {
+			return;
+		}
+		// 右键菜单
+		if (ctxClip != null && laneOf(ctxClip) >= 0
+				&& ctxRowAt(mouseX - tlDx0, mouseY - tlDy0) >= 0) {
+			g.requestCursor(CursorTypes.POINTING_HAND);
+			return;
+		}
+		// 顶部菜单
+		if (topMenuOpen == 1) {
+			int[] xs = topMenuX();
+			int dy = mouseY - MENU_BAR_H - 1;
+			if (mouseX >= xs[0] && mouseX < xs[0] + topMenuDropW() && dy >= 0 && dy < 4 * MENU_DROP_H) {
+				g.requestCursor(CursorTypes.POINTING_HAND);
+				return;
+			}
+		}
+		if (topMenuItemAt(mouseX, mouseY) >= 0) {
+			g.requestCursor(CursorTypes.POINTING_HAND);
+			return;
+		}
+		// 动画切换条
+		if (showAnimBar && animations != null && !animations.isEmpty()
+				&& mouseX >= animWinX() && mouseX <= animWinX() + animWinW()
+				&& mouseY >= animWinY() && mouseY <= animWinY() + ANIM_ROW_H) {
+			g.requestCursor(CursorTypes.POINTING_HAND);
+			return;
+		}
+		// 窗口标题 / 拖动手柄
+		if (hitWindowHandle(mouseX, mouseY, 1) || hitWindowHandle(mouseX, mouseY, 2)) {
+			g.requestCursor(CursorTypes.RESIZE_ALL);
+			return;
+		}
+		// 时间线左侧按钮列（按钮为手型，空白拖动区为移动）
+		if (inCtrlColumn(mouseX, mouseY)) {
+			g.requestCursor(ctrlButtonAt(mouseX, mouseY) >= 0
+					? CursorTypes.POINTING_HAND : CursorTypes.RESIZE_ALL);
+			return;
+		}
+		// 左侧调色板
+		if (showPalette) {
+			int x = mouseX - palDx;
+			int y = mouseY - palDy;
+			if (x >= 0 && x <= listW() && y >= paletteY0() && y <= paletteY0() + paletteH()) {
+				int row = (y - paletteRowsTop()) / PAL_ROW_H + listScroll;
+				List<Object> rows = rows();
+				if (row >= 0 && row < rows.size()) {
+					g.requestCursor(CursorTypes.POINTING_HAND);
+				}
+				return;
+			}
+		}
+		// 属性面板
+		if (showProp) {
+			int x = mouseX - propDx;
+			int y = mouseY - propDy;
+			if (x >= propX() && x <= propRight() && y >= TOP_H + 2 && y <= propPanelBottom()) {
+				if (particleListOpen && inParticlePicker(x, y) && y >= pmRowsY()) {
+					g.requestCursor(CursorTypes.POINTING_HAND);
+					return;
+				}
+				if (selectedClip != null && !hasGroupChild() && y >= particleY() && y <= particleY() + 18
+						&& (isParticleGroup() || isParticleSelected())) {
+					g.requestCursor(CursorTypes.POINTING_HAND);
+					return;
+				}
+			}
+		}
+		// 时间线
+		if (showTimeline) {
+			int x = mouseX - tlDx0;
+			int y = mouseY - tlDy0;
+			if (y >= timelineY() && y <= timelineY() + TIMELINE_H && x >= tlX() && x <= tlX() + tlW()) {
+				int ttyHit = timelineY() + LANE_TOP;
+				if (y >= ttyHit && y <= ttyHit + 12) {
+					for (int i = 0; i < textKeys.size(); i++) {
+						if (Math.abs(x - tlXFor(textKeys.get(i).timeMs)) <= 5) {
+							g.requestCursor(CursorTypes.POINTING_HAND);
+							return;
+						}
+					}
+					return;
+				}
+				// 时间线窗口右边缘：拖动改宽
+				if (Math.abs(x - (tlX() + tlW())) <= 4) {
+					g.requestCursor(CursorTypes.RESIZE_EW);
+					return;
+				}
+				int lane = laneForY(y);
+				GroupChildHit childHit = hitGroupChild(lane, x, y);
+				if (childHit != null) {
+					g.requestCursor(childHit.edge() >= 0 ? CursorTypes.RESIZE_EW : CursorTypes.POINTING_HAND);
+					return;
+				}
+				CompositeClip hit = (lane >= 0 && lane < lanes.size() && y < laneTopOf(lane) + LANE_H)
+						? hitClip(lanes.get(lane), x) : null;
+				if (hit != null) {
+					if (inGroupToggle(hit, x, y)) {
+						g.requestCursor(CursorTypes.POINTING_HAND);
+						return;
+					}
+					boolean entry = isEntry(hit);
+					boolean exit = isExit(hit);
+					int bx0 = btX0(hit);
+					int bx1 = bx0 + (int) (Math.max(16, hit.durationMs()) * pxPerMs());
+					if (Math.abs(x - bx0) <= 4 && (exit || !entry)) {
+						g.requestCursor(entry ? CursorTypes.POINTING_HAND : CursorTypes.RESIZE_EW);
+						return;
+					}
+					if (Math.abs(x - bx1) <= 4 && (entry || !exit)) {
+						g.requestCursor(exit ? CursorTypes.POINTING_HAND : CursorTypes.RESIZE_EW);
+						return;
+					}
+					g.requestCursor(isPinned(hit) ? CursorTypes.POINTING_HAND : CursorTypes.RESIZE_ALL);
+					return;
+				}
+			}
+		}
+		// 世界空间：坐标系拖拽轴
+		if (worldPreviewActive && gizmoVisible() && hitGizmoAxis(mouseX, mouseY) >= 0) {
+			g.requestCursor(CursorTypes.POINTING_HAND);
+		}
+	}
+
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
 		long now = System.currentTimeMillis();
@@ -3528,6 +3775,7 @@ public class CompositeEditScreen extends Screen {
 
 		// 控件在 init() 中按相同的窗口偏移定位，因此它们能对齐
 		super.extractRenderState(g, lmx, lmy, partialTick);
+		applyHoverCursor(g, mouseX, mouseY);
 
 		// 右键下拉菜单绘制在窗口之上（如同原生的上下文菜单）
 		renderContextMenu(g, mouseX, mouseY);
