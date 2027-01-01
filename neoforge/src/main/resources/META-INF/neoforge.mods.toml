@@ -8,7 +8,7 @@ issueTrackerURL="https://github.com/Ovear-Mitama/Anima/issues"
 modId="${mod_id}"
 version="${mod_version}"
 displayName="${mod_name}"
-displayURL="https://modrinth.com/mod/anima"
+displayURL="https://modrinth.com/mod/anima-mitama"
 logoFile="anima.png"
 
 description='''

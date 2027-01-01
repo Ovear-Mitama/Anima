@@ -1,6 +1,10 @@
 package anima.client.world;
 
+import com.mojang.brigadier.StringReader;
 import net.minecraft.client.Minecraft;
+import net.minecraft.commands.arguments.ParticleArgument;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleType;
@@ -31,7 +35,29 @@ public final class WorldParticles {
 			return null;
 		}
 		ParticleType<?> type = BuiltInRegistries.PARTICLE_TYPE.get(id);
-		return type instanceof ParticleOptions options ? options : null;
+		if (type == null) {
+			return null;
+		}
+		if (type instanceof ParticleOptions options) {
+			return options;
+		}
+		// 带参数的粒子（dust / block / item …）：按原版 /particle 的 SNBT 语法解析
+		try {
+			return ParticleArgument.readParticle(new StringReader(registryId), registryAccess());
+		} catch (Exception e) {
+			return null;
+		}
+	}
+
+	private static HolderLookup.Provider registryAccess() {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.level != null) {
+			return mc.level.registryAccess();
+		}
+		if (mc.getConnection() != null) {
+			return mc.getConnection().registryAccess();
+		}
+		return RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
 	}
 
 	/**

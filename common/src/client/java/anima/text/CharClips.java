@@ -5,7 +5,7 @@ import java.util.List;
 import anima.client.world.WorldText3D;
 
 /**
- * 逐字文本动画的<b>运行时求值</b>：打字入场 / 打字出场 / 下落 / 飘入。
+ * 逐字文本动画的<b>运行时求值</b>：打字入场 / 打字出场 / 下落 / 飘入 / 浮起 / 循环类。
  * <p>
  * 每个字有自己的延迟与运动（按整段文字错峰），与编辑器里的预览共用同一份算法。用法是把剪辑列表
  * 交给 {@link #compute}，再把得到的 {@link WorldText3D.Glyph} 数组传给
@@ -33,7 +33,8 @@ public final class CharClips {
 	/** 该名字是否是逐字剪辑（打字入场/出场、下落、飘入）。 */
 	public static boolean isCharClip(String key) {
 		return switch (key) {
-			case "typewriter_in", "typewriter_out", "char_fall_in", "char_fall_random_in", "char_drift_in" -> true;
+			case "typewriter_in", "typewriter_out", "char_fall_in", "char_fall_random_in", "char_drift_in",
+				"char_float_up_in" -> true;
 			default -> false;
 		};
 	}
@@ -135,6 +136,13 @@ public final class CharClips {
 					c.dx += -14f * drift + (float) Math.sin(t * Math.PI) * 2f * rest;
 					c.dy += -30f * drift;
 					c.rot += -0.34f * drift + (float) Math.sin(t * Math.PI * 1.6f) * 0.10f * rest;
+					c.alpha *= started ? clamp01(t * 1.4f) : 0f;
+				}
+				case "char_float_up_in" -> {
+					// 逐字浮起：每个字从下方轻轻浮到自己的位置，越接近终点越慢、越大、越清晰。
+					float rest = 1f - ease;
+					c.dy += 30f * rest;
+					c.scale *= 1f - 0.08f * rest;
 					c.alpha *= started ? clamp01(t * 1.4f) : 0f;
 				}
 				case "typewriter_in" -> {

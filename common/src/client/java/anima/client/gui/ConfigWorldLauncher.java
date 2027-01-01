@@ -59,9 +59,6 @@ public final class ConfigWorldLauncher {
 	/** Once the config world is loaded, freeze it at NIGHT (tick 15000) so the preview looks
 	 *  the same every time and bright/glowing effects read clearly. */
 	private static void tickNight() {
-		if (nightApplied) {
-			return;
-		}
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.level == null || mc.player == null) {
 			return;
@@ -70,17 +67,34 @@ public final class ConfigWorldLauncher {
 		if (server == null || !LEVEL_ID.equals(server.getWorldData().getLevelName())) {
 			return;
 		}
-		nightApplied = true;
-		mc.player.connection.sendCommand("time set " + LOCKED_TIME_TICK);
-		mc.player.connection.sendCommand("gamerule doDaylightCycle false");
+		if (!nightApplied) {
+			nightApplied = true;
+			mc.player.connection.sendCommand("time set " + LOCKED_TIME_TICK);
+			mc.player.connection.sendCommand("gamerule doDaylightCycle false");
+		}
+		if (pendingOpen != null && mc.screen == null) {
+			Runnable r = pendingOpen;
+			pendingOpen = null;
+			mc.execute(r);
+		}
 	}
+
+	/** 进入配置世界后执行的一次性回调（世界加载完成、玩家可操作时触发）。 */
+	private static Runnable pendingOpen;
 
 	/** Enters the config world (creating it on first use). No-op when already inside a world. */
 	public static void launch(Screen parent) {
+		launch(parent, null);
+	}
+
+	/** 同 {@link #launch(Screen)}；世界加载完成后（若给了 {@code onWorldReady}）在主线程回调一次。 */
+	public static void launch(Screen parent, Runnable onWorldReady) {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.level != null) {
-			return; // already playing — the in-world editor overlay is a later stage
+			if (onWorldReady != null) mc.execute(onWorldReady);
+			return;
 		}
+		pendingOpen = onWorldReady;
 		nightApplied = false; // (re)request night for this session
 		installNightTicker();
 		if (mc.getLevelSource().levelExists(LEVEL_ID)) {

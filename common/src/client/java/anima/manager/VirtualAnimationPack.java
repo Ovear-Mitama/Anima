@@ -33,6 +33,29 @@ public final class VirtualAnimationPack implements PackResources {
 		PackSource.BUILT_IN,
 		Optional.empty());
 
+	/** 运行期注册的任意虚拟客户端资源（例如导入的音效 .ogg）；key = 完整资源 Identifier。 */
+	private static final Map<ResourceLocation, byte[]> VIRTUAL_RESOURCES = new java.util.concurrent.ConcurrentHashMap<>();
+
+	/** 注册/替换一个虚拟资源。 */
+	public static void putVirtualResource(ResourceLocation location, byte[] data) {
+		if (location == null || data == null) {
+			return;
+		}
+		VIRTUAL_RESOURCES.put(location, data);
+	}
+
+	/** 移除一个虚拟资源。 */
+	public static void removeVirtualResource(ResourceLocation location) {
+		if (location != null) {
+			VIRTUAL_RESOURCES.remove(location);
+		}
+	}
+
+	/** 清空全部虚拟资源。 */
+	public static void clearVirtualResources() {
+		VIRTUAL_RESOURCES.clear();
+	}
+
 	private final AnimatedTextureManager manager;
 
 	public VirtualAnimationPack(AnimatedTextureManager manager) {
@@ -49,6 +72,10 @@ public final class VirtualAnimationPack implements PackResources {
 		if (packType != PackType.CLIENT_RESOURCES) {
 			return null;
 		}
+		byte[] virtual = VIRTUAL_RESOURCES.get(location);
+		if (virtual != null) {
+			return () -> new ByteArrayInputStream(virtual);
+		}
 		ResourceLocation sprite = animationMetaToSprite(location);
 		if (sprite == null) {
 			return null;
@@ -63,7 +90,20 @@ public final class VirtualAnimationPack implements PackResources {
 
 	@Override
 	public void listResources(PackType packType, String namespace, String path, ResourceOutput resourceOutput) {
-		if (packType != PackType.CLIENT_RESOURCES || !"textures".equals(path)) {
+		if (packType != PackType.CLIENT_RESOURCES) {
+			return;
+		}
+		for (Map.Entry<ResourceLocation, byte[]> entry : VIRTUAL_RESOURCES.entrySet()) {
+			ResourceLocation location = entry.getKey();
+			if (!location.getNamespace().equals(namespace)) {
+				continue;
+			}
+			if (path.isEmpty() || location.getPath().startsWith(path + "/")) {
+				byte[] bytes = entry.getValue();
+				resourceOutput.accept(location, () -> new ByteArrayInputStream(bytes));
+			}
+		}
+		if (!"textures".equals(path)) {
 			return;
 		}
 		for (Map.Entry<ResourceLocation, WorldSpriteAnimationSpec> entry : manager.worldSprites().entrySet()) {
@@ -84,6 +124,9 @@ public final class VirtualAnimationPack implements PackResources {
 		Set<String> namespaces = new HashSet<>();
 		for (ResourceLocation sprite : manager.worldSprites().keySet()) {
 			namespaces.add(sprite.getNamespace());
+		}
+		for (ResourceLocation location : VIRTUAL_RESOURCES.keySet()) {
+			namespaces.add(location.getNamespace());
 		}
 		return namespaces;
 	}

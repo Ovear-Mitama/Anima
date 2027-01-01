@@ -2,6 +2,7 @@ package anima.api;
 
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
@@ -22,6 +23,7 @@ import anima.client.world.ClipParticles;
 import anima.client.world.TextSpread;
 import anima.client.world.WorldParticles;
 import anima.client.world.WorldProjection;
+import anima.client.world.WorldImage3D;
 import anima.client.world.WorldText;
 import anima.client.world.WorldText3D;
 import anima.engine.AnimationEngine;
@@ -30,6 +32,7 @@ import anima.manager.AnimatedTextureManager;
 import anima.manager.AnimationConfigStore;
 import anima.manager.AnimationDefinition;
 import anima.manager.AnimationType;
+import anima.manager.VirtualAnimationPack;
 import anima.platform.PlatformHooks;
 import anima.platform.WorldRenderHook;
 import anima.text.AnimatedTextStyle;
@@ -162,6 +165,95 @@ public final class AnimaApi {
 				| Math.round(clamp01(anim.b) * (color & 0xFF));
 		}
 		return WorldText3D.draw(buffers, camera, text, x, y, z, rgb, worldScale, offX, offY, scale, glyphs, alpha, seeThrough);
+	}
+
+	/**
+	 * 在世界里画一张 <b>3D 图片</b>（billboard，面向相机，有透视、随距离缩放）。
+	 * 与 {@link #drawWorldText3D} 使用同一套坐标系：原点在图片中心，{@code widthPx × heightPx}
+	 * 为图片的像素尺寸（可用动态纹理的宽高），{@code worldScale} 表示 1 像素 = 多少个方块。
+	 * <p>
+	 * 图片用带自发光的半透明渲染类型绘制，适合打击特效这类自定义图片特效。
+	 *
+	 * @param color      ARGB 颜色（alpha 通道与 {@code alphaMul} 相乘）
+	 * @param alphaMul   额外透明度倍率（0-1）
+	 * @param rotationRad 绕图片中心的旋转（弧度）
+	 */
+	public static boolean drawWorldImage3D(MultiBufferSource buffers, Camera camera, ResourceLocation texture,
+			double x, double y, double z, float widthPx, float heightPx, float worldScale,
+			int color, float alphaMul, float rotationRad) {
+		return WorldImage3D.draw(buffers, camera, texture, x, y, z, widthPx, heightPx, worldScale,
+			color, alphaMul, rotationRad);
+	}
+
+	/** {@link #drawWorldImage3D(MultiBufferSource, Camera, ResourceLocation, double, double, double, float, float, float, int, float, float)} 的无旋转重载。 */
+	public static boolean drawWorldImage3D(MultiBufferSource buffers, Camera camera, ResourceLocation texture,
+			double x, double y, double z, float widthPx, float heightPx, float worldScale,
+			int color, float alphaMul) {
+		return WorldImage3D.draw(buffers, camera, texture, x, y, z, widthPx, heightPx, worldScale,
+			color, alphaMul, 0f);
+	}
+
+	/**
+	 * 注册一个<b>虚拟客户端资源</b>：不写磁盘，直接以字节形式暴露给资源包系统
+	 * （例如运行期导入的 {@code .ogg} 音效 —— 需要满足原版 {@code sounds/<name>.ogg} 的路径约定）。
+	 * 资源在下次资源重载/音效表刷新时被发现。
+	 */
+	public static void registerVirtualResource(ResourceLocation location, byte[] data) {
+		VirtualAnimationPack.putVirtualResource(location, data);
+	}
+
+	/** 移除一个虚拟客户端资源（不存在则忽略）。 */
+	public static void removeVirtualResource(ResourceLocation location) {
+		VirtualAnimationPack.removeVirtualResource(location);
+	}
+
+	// ------------------------------------------------------------------ 世界图片（编辑器图片剪辑）
+
+	/** 一张可绘制的世界图片：纹理 + 像素尺寸 + 每帧动画推进。 */
+	public interface WorldImage {
+		ResourceLocation texture();
+
+		int width();
+
+		int height();
+
+		/** 推进动画帧（每帧调用一次，由使用方决定是否播放）。 */
+		void tick();
+	}
+
+	/**
+	 * 宿主模组提供世界图片的解析与选择能力。Anima 的剪辑编辑器据此在属性面板里
+	 * 显示「选择图片」按钮，并在世界预览中绘制图片剪辑。
+	 */
+	public interface WorldImageSource {
+		/** 按名称解析一张图片；找不到时返回 {@code null}。 */
+		WorldImage resolve(String name);
+
+		/** 打开图片选择器；用户完成选择后回调图片名（取消时回调 {@code null}）。 */
+		void pick(java.util.function.Consumer<String> onPicked);
+	}
+
+	private static volatile WorldImageSource worldImageSource;
+
+	/** 注册世界图片源（宿主模组在客户端初始化时调用；只保留最后一次注册）。 */
+	public static void registerWorldImageSource(WorldImageSource source) {
+		worldImageSource = source;
+	}
+
+	/** 按名称解析世界图片；未注册图片源或找不到时返回 {@code null}。 */
+	public static WorldImage resolveWorldImage(String name) {
+		WorldImageSource s = worldImageSource;
+		return s == null || name == null || name.isBlank() ? null : s.resolve(name);
+	}
+
+	/** 打开宿主的图片选择器（未注册图片源时直接回调 {@code null}）。 */
+	public static void pickWorldImage(java.util.function.Consumer<String> onPicked) {
+		WorldImageSource s = worldImageSource;
+		if (s == null) {
+			onPicked.accept(null);
+		} else {
+			s.pick(onPicked);
+		}
 	}
 
 	/**
@@ -408,6 +500,11 @@ public final class AnimaApi {
 		anima.client.gui.ConfigWorldLauncher.launch(parent);
 	}
 
+	/** 同 {@link #enterConfigWorld(Screen)}；配置世界加载完成后（玩家可操作时）在主线程回调一次 {@code onWorldReady}。 */
+	public static void enterConfigWorld(Screen parent, Runnable onWorldReady) {
+		anima.client.gui.ConfigWorldLauncher.launch(parent, onWorldReady);
+	}
+
 	/** 打开「动画效果编排 / 时间线」界面（{@code parent} 可为 null）。 */
 	public static void openTimelineEditor(Screen parent) {
 		Minecraft.getInstance().setScreen(CompositeEditScreen.configScreenFactory(parent));
@@ -434,6 +531,34 @@ public final class AnimaApi {
 			Consumer<ClipEditorResult> onSave) {
 		Minecraft mc = Minecraft.getInstance();
 		mc.setScreen(new CompositeEditScreen(parent, mc.level != null, clips, textProps, previewText, onSave));
+	}
+
+	/** 「动画」窗口里的一项：名字 + 取初始数据 / 接收编辑结果的回调。 */
+	public record ModAnimation(String id, String name, Supplier<JsonArray> clips, Supplier<JsonObject> textProps,
+			String previewText, Consumer<ClipEditorResult> onSave) {
+	}
+
+	/** 打开剪辑编辑器，并显示「当前 mod 的动画」切换窗口。 */
+	public static void openClipEditor(Screen parent, String modName, List<ModAnimation> animations, int initialIndex) {
+		Minecraft mc = Minecraft.getInstance();
+		mc.setScreen(new CompositeEditScreen(parent, mc.level != null, modName, animations, initialIndex));
+	}
+
+	/** 可编辑动画的注册来源（一个模组一项）：按键入口与顶部「切换 mod」用它列出可选项。 */
+	public record ModAnimationSource(String id, String name, Supplier<List<ModAnimation>> animations,
+			java.util.function.Function<Screen, Screen> configScreen) {
+	}
+
+	private static final List<ModAnimationSource> ANIMATION_SOURCES = new java.util.ArrayList<>();
+
+	/** 注册可编辑动画来源（同 id 覆盖旧值）。 */
+	public static void registerAnimationSource(ModAnimationSource source) {
+		ANIMATION_SOURCES.removeIf(s -> s.id().equals(source.id()));
+		ANIMATION_SOURCES.add(source);
+	}
+
+	public static List<ModAnimationSource> animationSources() {
+		return List.copyOf(ANIMATION_SOURCES);
 	}
 
 	/** 文本对象属性的字段顺序：位置 X/Y/Z、缩放、透明度。 */
