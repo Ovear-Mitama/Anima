@@ -500,6 +500,11 @@ public final class AnimaApi {
 		anima.client.gui.ConfigWorldLauncher.launch(parent);
 	}
 
+	/** 同 {@link #enterConfigWorld(Screen)}；配置世界加载完成后（玩家可操作时）在主线程回调一次 {@code onWorldReady}。 */
+	public static void enterConfigWorld(Screen parent, Runnable onWorldReady) {
+		anima.client.gui.ConfigWorldLauncher.launch(parent, onWorldReady);
+	}
+
 	/** 打开「动画效果编排 / 时间线」界面（{@code parent} 可为 null）。 */
 	public static void openTimelineEditor(Screen parent) {
 		Minecraft.getInstance().setScreen(CompositeEditScreen.configScreenFactory(parent));
